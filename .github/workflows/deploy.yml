@@ -1,0 +1,43 @@
+# .github/workflows/deploy.yml
+name: Deploy Hugo Blog to GitHub Pages
+
+on:
+  push:
+    branches:
+      - main # 当你推送到 main 分支时触发
+
+permissions:
+  contents: write # 允许写入仓库内容，这是部署所必需的
+  pages: write    # 允许写入 GitHub Pages
+  id-token: write # 如果使用了 OIDC，可能需要
+  pull-requests: write # 如果涉及到 PR 部署，可能需要
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest # 在 Ubuntu 虚拟机上运行
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3
+        with:
+          submodules: true # 确保也拉取了主题子模块
+          fetch-depth: 0 # 确保拉取所有历史，用于 GitInfo
+
+      - name: Setup Hugo
+        uses: peaceiris/actions-hugo@v3
+        with:
+          hugo-version: 'latest' # 或者指定一个版本，例如 '0.118.2'
+          extended: true # 启用扩展版本，支持 SCSS/SASS
+
+      - name: Build Hugo
+        run: hugo --minify --baseURL ${{ secrets.BLOG_BASE_URL }} # 使用 secrets 来设置 baseURL
+
+      - name: Deploy to GitHub Pages
+        uses: peaceiris/actions-gh-pages@v3
+        if: github.ref == 'refs/heads/main' # 只有在 main 分支上才部署
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }} # GitHub 提供的自动令牌
+          publish_dir: ./public # Hugo 构建的输出目录
+          # 如果你的仓库是 user.github.io，则不需要设置 publish_branch
+          publish_branch: gh-pages # 默认部署到 gh-pages 分支，如果你的仓库是 user.github.io 则不需要
+

@@ -1,0 +1,16 @@
+# Hugo generated files
+public/
+resources/_gen/
+.hugo_build.lock
+
+# macOS specific files
+.DS_Store
+
+# Node.js dependencies (if you use npm/yarn for frontend assets)
+node_modules/
+
+# Other temporary files or IDE specific files
+*.log
+*.bak
+*.tmp
+.vscode/ # VS Code specific settings/cache
