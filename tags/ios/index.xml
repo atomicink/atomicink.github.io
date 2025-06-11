@@ -1,0 +1,163 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+  <channel>
+    <title>IOS on NonAtomicInk</title>
+    <link>https://atomicink.github.io/tags/ios/</link>
+    <description>Recent content in IOS on NonAtomicInk</description>
+    <image>
+      <title>NonAtomicInk</title>
+      <url>https://atomicink.github.io/images/avatar.png</url>
+      <link>https://atomicink.github.io/images/avatar.png</link>
+    </image>
+    <generator>Hugo -- 0.147.8</generator>
+    <language>zh-cn</language>
+    <lastBuildDate>Mon, 09 Jun 2025 11:24:40 +0800</lastBuildDate>
+    <atom:link href="https://atomicink.github.io/tags/ios/index.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>关于 Block 与异步重试的设计模式</title>
+      <link>https://atomicink.github.io/posts/guan-yu-block-yu-yi-bu-chong-shi-de-she-ji-mo-shi/</link>
+      <pubDate>Mon, 09 Jun 2025 11:24:40 +0800</pubDate>
+      <guid>https://atomicink.github.io/posts/guan-yu-block-yu-yi-bu-chong-shi-de-she-ji-mo-shi/</guid>
+      <description>&lt;h3 id=&#34;背景&#34;&gt;背景&lt;/h3&gt;
+&lt;p&gt;在开发中，实现一个带重试机制的异步任务是一个常见需求。最近，我在实现一个启动页数据加载的功能时，对重试逻辑的实现方式进行了深入的思考和实践，并踩了一些典型的坑。本文旨在记录两种截然不同的实现思路，分析其优劣，并反思为什么开发者有时会选择一个更复杂甚至错误的方案。&lt;/p&gt;
+&lt;h3 id=&#34;两种实现方案&#34;&gt;两种实现方案&lt;/h3&gt;
+&lt;p&gt;我们以一个通用的重试辅助方法 &lt;code&gt;executeRetryableTask&lt;/code&gt; 为例，对比两种实现。&lt;/p&gt;
+&lt;h4 id=&#34;方案一复杂的-block-自引用有缺陷&#34;&gt;方案一：复杂的 Block 自引用（有缺陷）&lt;/h4&gt;
+&lt;p&gt;这种方案试图将重试逻辑封装在一个自包含的 Block 单元内，通过 &amp;ldquo;weak/strong dance&amp;rdquo; 的变体来避免循环引用。&lt;/p&gt;
+&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; style=&#34;color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;&#34;&gt;&lt;code class=&#34;language-objective-c&#34; data-lang=&#34;objective-c&#34;&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;&lt;span style=&#34;color:#75715e&#34;&gt;// 方案一：复杂的 Block 自引用
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;&lt;span style=&#34;color:#75715e&#34;&gt;&lt;/span&gt;- (&lt;span style=&#34;color:#66d9ef&#34;&gt;void&lt;/span&gt;)&lt;span style=&#34;color:#a6e22e&#34;&gt;executeRetryableTask:&lt;/span&gt;(RetryableApiCallBlock)apiCall
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;                  &lt;span style=&#34;color:#a6e22e&#34;&gt;maxRetries:&lt;/span&gt;(NSInteger)maxRetries
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;               &lt;span style=&#34;color:#a6e22e&#34;&gt;retryInterval:&lt;/span&gt;(NSTimeInterval)retryInterval
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;                  &lt;span style=&#34;color:#a6e22e&#34;&gt;completion:&lt;/span&gt;(RetryCompletionBlock)completion {
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;    &lt;span style=&#34;color:#66d9ef&#34;&gt;__block&lt;/span&gt; NSInteger currentRetryCount &lt;span style=&#34;color:#f92672&#34;&gt;=&lt;/span&gt; &lt;span style=&#34;color:#ae81ff&#34;&gt;0&lt;/span&gt;;
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;    &lt;span style=&#34;color:#66d9ef&#34;&gt;void&lt;/span&gt; (&lt;span style=&#34;color:#f92672&#34;&gt;^&lt;/span&gt;&lt;span style=&#34;color:#66d9ef&#34;&gt;__block&lt;/span&gt; &lt;span style=&#34;color:#66d9ef&#34;&gt;__weak&lt;/span&gt; weakAttemptBlock)(&lt;span style=&#34;color:#66d9ef&#34;&gt;void&lt;/span&gt;); &lt;span style=&#34;color:#75715e&#34;&gt;// 弱引用指针
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;&lt;span style=&#34;color:#75715e&#34;&gt;&lt;/span&gt;    &lt;span style=&#34;color:#66d9ef&#34;&gt;void&lt;/span&gt; (&lt;span style=&#34;color:#f92672&#34;&gt;^&lt;/span&gt;attemptBlock)(&lt;span style=&#34;color:#66d9ef&#34;&gt;void&lt;/span&gt;); &lt;span style=&#34;color:#75715e&#34;&gt;// 局部变量，存储在栈上
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;&lt;span style=&#34;color:#75715e&#34;&gt;&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;    attemptBlock &lt;span style=&#34;color:#f92672&#34;&gt;=&lt;/span&gt; &lt;span style=&#34;color:#f92672&#34;&gt;^&lt;/span&gt;{
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;        &lt;span style=&#34;color:#66d9ef&#34;&gt;void&lt;/span&gt; (&lt;span style=&#34;color:#f92672&#34;&gt;^&lt;/span&gt;strongAttemptBlock)(&lt;span style=&#34;color:#66d9ef&#34;&gt;void&lt;/span&gt;) &lt;span style=&#34;color:#f92672&#34;&gt;=&lt;/span&gt; weakAttemptBlock; &lt;span style=&#34;color:#75715e&#34;&gt;// 试图从弱引用恢复强引用
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;&lt;span style=&#34;color:#75715e&#34;&gt;&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;        apiCall(&lt;span style=&#34;color:#f92672&#34;&gt;^&lt;/span&gt;(&lt;span style=&#34;color:#66d9ef&#34;&gt;id&lt;/span&gt; responseObject) { &lt;span style=&#34;color:#75715e&#34;&gt;/* ... 成功 ... */&lt;/span&gt; }, 
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;                &lt;span style=&#34;color:#f92672&#34;&gt;^&lt;/span&gt;(NSError &lt;span style=&#34;color:#f92672&#34;&gt;*&lt;/span&gt;error) {
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;            currentRetryCount&lt;span style=&#34;color:#f92672&#34;&gt;++&lt;/span&gt;;
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;            &lt;span style=&#34;color:#66d9ef&#34;&gt;if&lt;/span&gt; (currentRetryCount &lt;span style=&#34;color:#f92672&#34;&gt;&amp;gt;=&lt;/span&gt; maxRetries) { &lt;span style=&#34;color:#75715e&#34;&gt;/* ... 最终失败 ... */&lt;/span&gt; } 
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;            &lt;span style=&#34;color:#66d9ef&#34;&gt;else&lt;/span&gt; {
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;                dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(retryInterval &lt;span style=&#34;color:#f92672&#34;&gt;*&lt;/span&gt; NSEC_PER_SEC)), dispatch_get_main_queue(), &lt;span style=&#34;color:#f92672&#34;&gt;^&lt;/span&gt;{
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;                    &lt;span style=&#34;color:#66d9ef&#34;&gt;if&lt;/span&gt; (strongAttemptBlock) { &lt;span style=&#34;color:#75715e&#34;&gt;// Bug 所在：strongAttemptBlock 在此会是 nil
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;&lt;span style=&#34;color:#75715e&#34;&gt;&lt;/span&gt;                        strongAttemptBlock();
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;                    }
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;                });
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;            }
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;        });
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;    };
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;    weakAttemptBlock &lt;span style=&#34;color:#f92672&#34;&gt;=&lt;/span&gt; attemptBlock;
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;    attemptBlock();
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;}
+&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;&lt;h4 id=&#34;方案二简单的异步递归&#34;&gt;方案二：简单的异步递归&lt;/h4&gt;
+&lt;p&gt;这种方案利用简单的递归调用，通过参数传递状态，代码直观且健壮。&lt;/p&gt;</description>
+    </item>
+    <item>
+      <title>YYWebImage 在 Masonry 宽度不符预期的问题</title>
+      <link>https://atomicink.github.io/posts/yywebimage-zai-masonry-kuan-du-bu-fu-yu-qi-de-wen-ti/</link>
+      <pubDate>Tue, 29 Apr 2025 15:50:05 +0800</pubDate>
+      <guid>https://atomicink.github.io/posts/yywebimage-zai-masonry-kuan-du-bu-fu-yu-qi-de-wen-ti/</guid>
+      <description>&lt;h3 id=&#34;问题场景&#34;&gt;问题场景&lt;/h3&gt;
+&lt;p&gt;假设我们有如下布局代码，目标是在一个容器 &lt;code&gt;logoTitleContainer&lt;/code&gt; 内居中显示一个 Logo 图片 &lt;code&gt;_appLogoImageView&lt;/code&gt;，并指定其高度为 20 points：&lt;/p&gt;
+&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; style=&#34;color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;&#34;&gt;&lt;code class=&#34;language-objectivec&#34; data-lang=&#34;objectivec&#34;&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;UIView &lt;span style=&#34;color:#f92672&#34;&gt;*&lt;/span&gt;logoTitleContainer &lt;span style=&#34;color:#f92672&#34;&gt;=&lt;/span&gt; [[UIView alloc] init];
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;logoTitleContainer.backgroundColor &lt;span style=&#34;color:#f92672&#34;&gt;=&lt;/span&gt; [UIColor clearColor];
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;[_containerView addSubview:logoTitleContainer];
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;[logoTitleContainer mas_makeConstraints:&lt;span style=&#34;color:#f92672&#34;&gt;^&lt;/span&gt;(MASConstraintMaker &lt;span style=&#34;color:#f92672&#34;&gt;*&lt;/span&gt;make) {
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;    make.centerX.equalTo(_containerView);
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;    make.top.mas_offset(&lt;span style=&#34;color:#ae81ff&#34;&gt;40&lt;/span&gt;);
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;    make.height.mas_equalTo(&lt;span style=&#34;color:#ae81ff&#34;&gt;20&lt;/span&gt;);
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;    make.width.mas_equalTo(&lt;span style=&#34;color:#ae81ff&#34;&gt;192&lt;/span&gt;);
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;}];
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;&lt;span style=&#34;color:#75715e&#34;&gt;// Logo ImageView
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;&lt;span style=&#34;color:#75715e&#34;&gt;&lt;/span&gt;_appLogoImageView &lt;span style=&#34;color:#f92672&#34;&gt;=&lt;/span&gt; [[UIImageView alloc] init];
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;_appLogoImageView.contentMode &lt;span style=&#34;color:#f92672&#34;&gt;=&lt;/span&gt; UIViewContentModeScaleAspectFit;
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;[logoTitleContainer addSubview:_appLogoImageView];
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;[_appLogoImageView mas_makeConstraints:&lt;span style=&#34;color:#f92672&#34;&gt;^&lt;/span&gt;(MASConstraintMaker &lt;span style=&#34;color:#f92672&#34;&gt;*&lt;/span&gt;make) {
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;    make.height.mas_equalTo(&lt;span style=&#34;color:#ae81ff&#34;&gt;20&lt;/span&gt;);
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;    make.centerY.equalTo(logoTitleContainer);
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;    make.centerX.equalTo(logoTitleContainer);
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;    make.width.lessThanOrEqualTo(logoTitleContainer);
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;}];
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;&lt;span style=&#34;color:#75715e&#34;&gt;// 加载网络图片 (原始尺寸 210x44 像素)
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;&lt;span style=&#34;color:#75715e&#34;&gt;&lt;/span&gt;NSURL &lt;span style=&#34;color:#f92672&#34;&gt;*&lt;/span&gt;imageUrl &lt;span style=&#34;color:#f92672&#34;&gt;=&lt;/span&gt; [NSURL URLWithString:&lt;span style=&#34;color:#e6db74&#34;&gt;@&amp;#34;YOUR_IMAGE_URL_HERE&amp;#34;&lt;/span&gt;];
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;[_appLogoImageView yy_setImageWithURL:imageUrl placeholder:nil];
+&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;&lt;p&gt;&lt;strong&gt;预期效果：&lt;/strong&gt; &lt;code&gt;_appLogoImageView&lt;/code&gt; 的高度被固定为 20 points，&lt;code&gt;ScaleAspectFit&lt;/code&gt; 模式会根据图片原始宽高比（210/44 ≈ 4.77）计算出适应此高度的宽度（20 * 4.77 ≈ 95.4 points），图片应该以此尺寸显示在容器中心。&lt;/p&gt;</description>
+    </item>
+    <item>
+      <title>ijkplayer iOS设置代理</title>
+      <link>https://atomicink.github.io/posts/ijkplayer-ios-she-zhi-dai-li/</link>
+      <pubDate>Tue, 04 Jun 2024 16:37:02 +0800</pubDate>
+      <guid>https://atomicink.github.io/posts/ijkplayer-ios-she-zhi-dai-li/</guid>
+      <description>&lt;pre tabindex=&#34;0&#34;&gt;&lt;code&gt;    IJKFFOptions *op = [IJKFFOptions optionsByDefault];
+    [op setFormatOptionValue:@&amp;#34;http://127.0.0.1:80&amp;#34; forKey:@&amp;#34;http_proxy&amp;#34;];
+&lt;/code&gt;&lt;/pre&gt;</description>
+    </item>
+    <item>
+      <title>Pod 关于 unknown UUID 警告</title>
+      <link>https://atomicink.github.io/posts/pod-guan-yu-unknown-uuid-jing-gao/</link>
+      <pubDate>Mon, 04 Mar 2024 16:39:21 +0800</pubDate>
+      <guid>https://atomicink.github.io/posts/pod-guan-yu-unknown-uuid-jing-gao/</guid>
+      <description>&lt;pre tabindex=&#34;0&#34;&gt;&lt;code&gt;[!] `&amp;lt;PBXSourcesBuildPhase UUID=`BC2BAE431A89F1450060D863`&amp;gt;` attempted to initialize an object with an unknown UUID. `38F3FD552A2F25DF00AEAAC4` for attribute: `files`. This can be the result of a merge and the unknown UUID is being discarded.
+&lt;/code&gt;&lt;/pre&gt;&lt;p&gt;这个错误通常是由于合并代码时导致的，可能会导致未知的UUID被丢弃。解决方法如下：&lt;/p&gt;
+&lt;p&gt;从CocoaPods中解除你的项目。删除Xcode项目中所有CocoaPods的痕迹。&lt;/p&gt;
+&lt;pre tabindex=&#34;0&#34;&gt;&lt;code&gt;$ pod deintegrate
+&lt;/code&gt;&lt;/pre&gt;&lt;p&gt;再次安装Pod。&lt;/p&gt;
+&lt;pre tabindex=&#34;0&#34;&gt;&lt;code&gt;$ pod install
+&lt;/code&gt;&lt;/pre&gt;</description>
+    </item>
+    <item>
+      <title>UITextView限制字数</title>
+      <link>https://atomicink.github.io/posts/uitextview-xian-zhi-zi-shu/</link>
+      <pubDate>Tue, 15 Dec 2015 00:00:00 +0800</pubDate>
+      <guid>https://atomicink.github.io/posts/uitextview-xian-zhi-zi-shu/</guid>
+      <description>&lt;p&gt;一开始认为UITextView限制字数很简单，在delegate里处理一下shouldChangeTextInRange就行了：&lt;/p&gt;
+&lt;pre tabindex=&#34;0&#34;&gt;&lt;code&gt;//const NSInteger kMaxLength = 100;
+- (BOOL)textView:(UITextView *)textView shouldChangeTextInRange:(NSRange)range replacementText:(NSString *)text {
+    return textView.text.length + text.length - range.length &amp;lt;= kMaxLength;
+}
+&lt;/code&gt;&lt;/pre&gt;&lt;p&gt;没想到在使用拼音输入法的联想功能时并不触发这个方法。只好在textViewDidChange里强行限制了：&lt;/p&gt;
+&lt;pre tabindex=&#34;0&#34;&gt;&lt;code&gt;- (void)textViewDidChange:(UITextView *)textView {
+    if(textView.text.length &amp;gt; kMaxLength) {
+        textView.text = [textView.text substringToIndex:kMaxLength];
+    }
+}
+&lt;/code&gt;&lt;/pre&gt;</description>
+    </item>
+    <item>
+      <title>命令行打包ipa</title>
+      <link>https://atomicink.github.io/posts/ming-ling-xing-da-bao-ipa/</link>
+      <pubDate>Sat, 31 Oct 2015 00:00:00 +0800</pubDate>
+      <guid>https://atomicink.github.io/posts/ming-ling-xing-da-bao-ipa/</guid>
+      <description>&lt;p&gt;入职新公司，公司的自动打包环境最近出问题了，只好手动打包，命令如下：&lt;/p&gt;
+&lt;pre tabindex=&#34;0&#34;&gt;&lt;code&gt;xcodebuild -scheme scheme名 -sdk iphoneos -configuration AppStoreDistribution archive -archivePath $PWD/build/app名.xcarchive
+xcodebuild -exportArchive -archivePath $PWD/build/app名.xcarchive -exportPath $PWD/build -exportProvisioningProfile &amp;#34;Provisioning名&amp;#34;
+&lt;/code&gt;&lt;/pre&gt;&lt;p&gt;注意：以前流行的xcrun PackageApplication现在是无法使用的。&lt;/p&gt;</description>
+    </item>
+    <item>
+      <title>NSOrderedSet的崩溃问题</title>
+      <link>https://atomicink.github.io/posts/nsorderedset-de-beng-kui-wen-ti/</link>
+      <pubDate>Fri, 13 Mar 2015 00:00:00 +0800</pubDate>
+      <guid>https://atomicink.github.io/posts/nsorderedset-de-beng-kui-wen-ti/</guid>
+      <description>&lt;p&gt;最近把项目里CoreDataModel的一个一对多的关系改为有序的，对象的class因此从NSSet变为NSOrderedSet。&lt;/p&gt;
+&lt;pre tabindex=&#34;0&#34;&gt;&lt;code&gt;@property (nonatomic, retain) NSOrderedSet *myFlowDetail;
+
+- (void)addMyFlowDetailObject:(MyFlowDetailEntity *)value;
+&lt;/code&gt;&lt;/pre&gt;&lt;p&gt;使用中却发现向NSOrderedSet里添加对象时会崩溃，经查询发现似乎是一个Apple从2011年到现在都没解决的bug。&lt;/p&gt;
+&lt;p&gt;临时解决方法是给这个类添加一个category覆盖上述方法：&lt;/p&gt;
+&lt;pre tabindex=&#34;0&#34;&gt;&lt;code&gt;- (void)addMyFlowDetailObject:(MyFlowDetailEntity *)value
+{
+    NSMutableOrderedSet *flowDetail = [[NSMutableOrderedSet alloc] initWithOrderedSet:self.myFlowDetail];
+    [flowDetail addObject:value];
+    self.myFlowDetail = flowDetail;
+}
+&lt;/code&gt;&lt;/pre&gt;&lt;p&gt;参考：&lt;a href=&#34;http://stackoverflow.com/questions/7385439/exception-thrown-in-nsorderedset-generated-accessors&#34;&gt;Exception thrown in NSOrderedSet generated accessors&lt;/a&gt;&lt;/p&gt;</description>
+    </item>
+  </channel>
+</rss>
