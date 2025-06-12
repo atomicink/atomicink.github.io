@@ -58,6 +58,52 @@
 &lt;p&gt;这种方案利用简单的递归调用，通过参数传递状态，代码直观且健壮。&lt;/p&gt;</description>
     </item>
     <item>
+      <title>短剧播放器管理设计与实现</title>
+      <link>https://atomicink.github.io/posts/short-drama-player-manager/</link>
+      <pubDate>Fri, 30 May 2025 16:38:50 +0800</pubDate>
+      <guid>https://atomicink.github.io/posts/short-drama-player-manager/</guid>
+      <description>&lt;p&gt;从你目前“只能在 ViewController 的滚动逻辑里判断，AVPlayer 只会每个 PlayerView 持有一个”的状态，到能够设计并实现 &lt;code&gt;ShortDramaPlayManager&lt;/code&gt; 这样的复杂度和抽象程度，确实需要一个系统性的提升过程。&lt;/p&gt;
+&lt;p&gt;这不是一蹴而就的，而是经验、知识和刻意练习的积累。下面我将从几个方面为你剖析如何提升：&lt;/p&gt;
+&lt;h3 id=&#34;1-深化对-objective-c-和-ios-sdk-的理解-不仅仅是会用&#34;&gt;1. 深化对 Objective-C 和 iOS SDK 的理解 (不仅仅是“会用”)&lt;/h3&gt;
+&lt;p&gt;你列出的核心技能是基础，但要达到 &lt;code&gt;ShortDramaPlayManager&lt;/code&gt; 的水平，需要对这些技能有更深的理解和应用：&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Objective-C Runtime&lt;/strong&gt;:
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;KVO (Key-Value Observing)&lt;/strong&gt;: &lt;code&gt;ShortDramaPlayManager&lt;/code&gt; 通过 KVO 监听 &lt;code&gt;UIScrollView&lt;/code&gt; 的 &lt;code&gt;contentOffset&lt;/code&gt; 和 &lt;code&gt;AVPlayer&lt;/code&gt; 的 &lt;code&gt;timeControlStatus&lt;/code&gt;。你需要理解 KVO 的工作原理、如何正确添加和移除观察者（注意 &lt;code&gt;context&lt;/code&gt; 的使用、&lt;code&gt;@try-@catch&lt;/code&gt; 避免崩溃）、以及潜在的陷阱（如父类也观察了同一个属性、忘记移除观察者导致的崩溃）。&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;消息传递&lt;/strong&gt;: 虽然不直接体现在这个 Manager 中，但理解消息传递机制有助于你设计更灵活的接口和回调。&lt;/li&gt;
+&lt;/ul&gt;
+&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Blocks&lt;/strong&gt;: Manager 中大量使用了 block（例如 &lt;code&gt;NSTimer&lt;/code&gt; 的 target-action 模式可以用 block 替代，GCD 的使用）。你需要熟练掌握 block 的语法、内存管理（&lt;code&gt;__weak&lt;/code&gt;, &lt;code&gt;__strong&lt;/code&gt; self）、以及作为参数和返回值的使用。&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;内存管理 (ARC/MRC)&lt;/strong&gt;:
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;强引用循环 (Retain Cycles)&lt;/strong&gt;: &lt;code&gt;NSTimer&lt;/code&gt; 持有 target，如果 target 也强持有 timer，就会循环引用。KVO、&lt;code&gt;NSNotificationCenter&lt;/code&gt; 的观察者也可能导致循环引用。Manager 中通过在 &lt;code&gt;dealloc&lt;/code&gt; 和特定时机移除观察者、停止 timer 来避免。你需要培养对潜在循环引用的敏感度。&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;对象生命周期&lt;/strong&gt;: 理解对象的创建、持有、释放过程，尤其是在集合类（&lt;code&gt;NSDictionary&lt;/code&gt;, &lt;code&gt;NSMutableSet&lt;/code&gt;）中管理对象时。&lt;/li&gt;
+&lt;/ul&gt;
+&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;iOS SDK&lt;/strong&gt;:
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;&lt;code&gt;AVFoundation&lt;/code&gt;&lt;/strong&gt;:
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;&lt;code&gt;AVPlayer&lt;/code&gt; vs &lt;code&gt;AVPlayerItem&lt;/code&gt; vs &lt;code&gt;AVPlayerLayer&lt;/code&gt;&lt;/strong&gt;: Manager 的核心是共享一个 &lt;code&gt;AVPlayer&lt;/code&gt; 实例，通过切换 &lt;code&gt;AVPlayerItem&lt;/code&gt; 来播放不同视频，并将 &lt;code&gt;AVPlayer&lt;/code&gt; 关联到不同 &lt;code&gt;CTVideoPlayerView&lt;/code&gt; 的 &lt;code&gt;AVPlayerLayer&lt;/code&gt;。这是为了性能和资源优化。你需要理解这三者的关系和各自职责。&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;&lt;code&gt;AVPlayerItem&lt;/code&gt; 状态和通知&lt;/strong&gt;: 如何预加载 &lt;code&gt;AVPlayerItem&lt;/code&gt; (&lt;code&gt;preparePlayerView:withURL:&lt;/code&gt;)，如何监听播放结束 (&lt;code&gt;AVPlayerItemDidPlayToEndTimeNotification&lt;/code&gt;) 并处理（如重播）。&lt;/li&gt;
+&lt;/ul&gt;
+&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;&lt;code&gt;UIScrollView&lt;/code&gt;&lt;/strong&gt;:
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;&lt;code&gt;contentOffset&lt;/code&gt;, &lt;code&gt;contentInset&lt;/code&gt;, &lt;code&gt;bounds&lt;/code&gt;&lt;/strong&gt;: 精确计算视图可见性、相对位置的基础。&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Delegate vs KVO&lt;/strong&gt;: Manager 选择 KVO 监听 &lt;code&gt;contentOffset&lt;/code&gt;，而不是依赖 delegate。这使得 Manager 可以独立于 ViewController，并且可以同时管理多个 &lt;code&gt;UIScrollView&lt;/code&gt;。&lt;/li&gt;
+&lt;/ul&gt;
+&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;&lt;code&gt;NSNotificationCenter&lt;/code&gt;&lt;/strong&gt;: 用于应用生命周期事件（前后台切换）的响应，以及可能的内部事件通知。&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;&lt;code&gt;NSTimer&lt;/code&gt;&lt;/strong&gt;: 用于实现延迟操作（滚动停止后播放、滚动检测）。注意 timer 的精度问题、RunLoop 模式，以及及时 &lt;code&gt;invalidate&lt;/code&gt;。&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;&lt;code&gt;UIView&lt;/code&gt; 坐标转换&lt;/strong&gt;: &lt;code&gt;convertRect:toView:&lt;/code&gt; 和 &lt;code&gt;convertPoint:fromView:&lt;/code&gt; 对于判断视图在屏幕上的位置至关重要 (&lt;code&gt;isPlayerViewInReasonableRange&lt;/code&gt;)。&lt;/li&gt;
+&lt;/ul&gt;
+&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h3 id=&#34;2-学习和应用设计模式与原则&#34;&gt;2. 学习和应用设计模式与原则&lt;/h3&gt;
+&lt;p&gt;&lt;code&gt;ShortDramaPlayManager&lt;/code&gt; 体现了多种设计模式和原则：&lt;/p&gt;</description>
+    </item>
+    <item>
       <title>YYWebImage 在 Masonry 宽度不符预期的问题</title>
       <link>https://atomicink.github.io/posts/yywebimage-zai-masonry-kuan-du-bu-fu-yu-qi-de-wen-ti/</link>
       <pubDate>Tue, 29 Apr 2025 15:50:05 +0800</pubDate>
@@ -89,6 +135,65 @@
 &lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;&lt;span style=&#34;color:#75715e&#34;&gt;&lt;/span&gt;NSURL &lt;span style=&#34;color:#f92672&#34;&gt;*&lt;/span&gt;imageUrl &lt;span style=&#34;color:#f92672&#34;&gt;=&lt;/span&gt; [NSURL URLWithString:&lt;span style=&#34;color:#e6db74&#34;&gt;@&amp;#34;YOUR_IMAGE_URL_HERE&amp;#34;&lt;/span&gt;];
 &lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;[_appLogoImageView yy_setImageWithURL:imageUrl placeholder:nil];
 &lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;&lt;p&gt;&lt;strong&gt;预期效果：&lt;/strong&gt; &lt;code&gt;_appLogoImageView&lt;/code&gt; 的高度被固定为 20 points，&lt;code&gt;ScaleAspectFit&lt;/code&gt; 模式会根据图片原始宽高比（210/44 ≈ 4.77）计算出适应此高度的宽度（20 * 4.77 ≈ 95.4 points），图片应该以此尺寸显示在容器中心。&lt;/p&gt;</description>
+    </item>
+    <item>
+      <title>Protocol 实践思维养成</title>
+      <link>https://atomicink.github.io/posts/protocol/</link>
+      <pubDate>Wed, 02 Apr 2025 16:45:42 +0800</pubDate>
+      <guid>https://atomicink.github.io/posts/protocol/</guid>
+      <description>&lt;p&gt;很多开发者（包括经验丰富的）都会遇到类似情况：明明知道某个技术概念（比如 Protocol），但在实际编码时却想不起来用。这其实是一个非常普遍的学习阶段现象。&lt;/p&gt;
+&lt;h3 id=&#34;一为什么知道-protocol-却想不起用&#34;&gt;&lt;strong&gt;一、为什么知道 Protocol 却想不起用？&lt;/strong&gt;&lt;/h3&gt;
+&lt;h3 id=&#34;1-知识与应用存在断层&#34;&gt;1. &lt;strong&gt;知识与应用存在断层&lt;/strong&gt;&lt;/h3&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;知道 ≠ 会用&lt;/strong&gt;：学习技术概念时，我们往往停留在&amp;quot;知道它是什么&amp;quot;，但缺乏&amp;quot;什么时候用它&amp;quot;的直觉。&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;示例&lt;/strong&gt;：就像知道螺丝刀的存在，但看到松动的螺丝时，第一反应可能是用手去拧，而不是找螺丝刀。&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h3 id=&#34;2-惯性思维主导&#34;&gt;2. &lt;strong&gt;惯性思维主导&lt;/strong&gt;&lt;/h3&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;习惯性用 &lt;code&gt;if-else&lt;/code&gt;&lt;/strong&gt;：面对具体问题时，大脑会优先调用最熟悉的解决方案（比如条件分支），而不是评估所有可能性。&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;思维路径&lt;/strong&gt;：&lt;em&gt;&amp;ldquo;我需要判断不同类 → 用 &lt;code&gt;isKindOfClass:&lt;/code&gt; → 写一堆 &lt;code&gt;if-else&lt;/code&gt;&amp;quot;&lt;em&gt;而不是：&lt;/em&gt;&amp;ldquo;这些类有共同行为 → 应该抽象成协议&amp;rdquo;&lt;/em&gt;。&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h3 id=&#34;3-缺乏设计模式的敏感度&#34;&gt;3. &lt;strong&gt;缺乏设计模式的敏感度&lt;/strong&gt;&lt;/h3&gt;
+&lt;ul&gt;
+&lt;li&gt;Protocol 的本质是&lt;strong&gt;抽象行为约定&lt;/strong&gt;，但初学者往往更关注具体实现细节（比如如何写方法），而忽略抽象设计。&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h3 id=&#34;4-对-protocol-的理解不够深刻&#34;&gt;4. &lt;strong&gt;对 Protocol 的理解不够深刻&lt;/strong&gt;&lt;/h3&gt;
+&lt;ul&gt;
+&lt;li&gt;可能你目前对 Protocol 的认知停留在：
+&lt;ul&gt;
+&lt;li&gt;&amp;ldquo;它是声明方法的列表&amp;rdquo;（表面）&lt;/li&gt;
+&lt;li&gt;而不是：&amp;ldquo;它是解耦和扩展架构的工具&amp;rdquo;（本质）。&lt;/li&gt;
+&lt;/ul&gt;
+&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h3 id=&#34;二如何培养用-protocol的思维&#34;&gt;&lt;strong&gt;二、如何培养「用 Protocol」的思维？&lt;/strong&gt;&lt;/h3&gt;
+&lt;h3 id=&#34;1-建立行为抽象的条件反射&#34;&gt;1. &lt;strong&gt;建立「行为抽象」的条件反射&lt;/strong&gt;&lt;/h3&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;遇到以下场景时，强制自己思考 Protocol&lt;/strong&gt;：
+&lt;ol&gt;
+&lt;li&gt;多个类有相同的方法名（比如你的 &lt;code&gt;incrementShareCount&lt;/code&gt;）。&lt;/li&gt;
+&lt;li&gt;需要判断对象是否能响应某个方法（&lt;code&gt;respondsToSelector:&lt;/code&gt;）。&lt;/li&gt;
+&lt;li&gt;代码中出现 &lt;code&gt;if ([obj isKindOfClass:[XXX class]])&lt;/code&gt;。&lt;/li&gt;
+&lt;li&gt;需要跨模块通信（如 Delegate 模式）。&lt;/li&gt;
+&lt;/ol&gt;
+&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;口诀&lt;/strong&gt;：&lt;em&gt;&amp;ldquo;重复方法？抽象它！类型判断？协议化！跨类调用？定义协议！&amp;rdquo;&lt;/em&gt;&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h3 id=&#34;2-从模仿优秀代码开始&#34;&gt;2. &lt;strong&gt;从模仿优秀代码开始&lt;/strong&gt;&lt;/h3&gt;
+&lt;ul&gt;
+&lt;li&gt;
+&lt;p&gt;&lt;strong&gt;研究 Apple 官方代码&lt;/strong&gt;：iOS SDK 中大量使用 Protocol（如 &lt;code&gt;UITableViewDataSource&lt;/code&gt;, &lt;code&gt;NSCopying&lt;/code&gt;）。思考为什么这些场景要用 Protocol。&lt;/p&gt;
+&lt;/li&gt;
+&lt;li&gt;
+&lt;p&gt;&lt;strong&gt;示例&lt;/strong&gt;：&lt;/p&gt;
+&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; style=&#34;color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;&#34;&gt;&lt;code class=&#34;language-objectivec&#34; data-lang=&#34;objectivec&#34;&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;&lt;span style=&#34;color:#75715e&#34;&gt;// 为什么 UITableView 不直接提供数据，而是通过 DataSource 协议？
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;&lt;span style=&#34;color:#75715e&#34;&gt;// 答案：解耦！UITableView 不需要知道数据来源是数组、CoreData 还是网络。
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h3 id=&#34;3-重构练习将现有代码改为-protocol-实现&#34;&gt;3. &lt;strong&gt;重构练习：将现有代码改为 Protocol 实现&lt;/strong&gt;&lt;/h3&gt;
+&lt;ul&gt;
+&lt;li&gt;
+&lt;p&gt;&lt;strong&gt;具体步骤&lt;/strong&gt;：&lt;/p&gt;</description>
     </item>
     <item>
       <title>ijkplayer iOS设置代理</title>
