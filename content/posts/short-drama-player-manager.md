@@ -23,7 +23,7 @@ tags:
     *   **对象生命周期**: 理解对象的创建、持有、释放过程，尤其是在集合类（`NSDictionary`, `NSMutableSet`）中管理对象时。
 *   **iOS SDK**:
     *   **`AVFoundation`**:
-        *   **`AVPlayer` vs `AVPlayerItem` vs `AVPlayerLayer`**: Manager 的核心是共享一个 `AVPlayer` 实例，通过切换 `AVPlayerItem` 来播放不同视频，并将 `AVPlayer` 关联到不同 `CTVideoPlayerView` 的 `AVPlayerLayer`。这是为了性能和资源优化。你需要理解这三者的关系和各自职责。
+        *   **`AVPlayer` vs `AVPlayerItem` vs `AVPlayerLayer`**: Manager 的核心是共享一个 `AVPlayer` 实例，通过切换 `AVPlayerItem` 来播放不同视频，并将 `AVPlayer` 关联到不同 `VideoPlayerView` 的 `AVPlayerLayer`。这是为了性能和资源优化。你需要理解这三者的关系和各自职责。
         *   **`AVPlayerItem` 状态和通知**: 如何预加载 `AVPlayerItem` (`preparePlayerView:withURL:`)，如何监听播放结束 (`AVPlayerItemDidPlayToEndTimeNotification`) 并处理（如重播）。
     *   **`UIScrollView`**:
         *   **`contentOffset`, `contentInset`, `bounds`**: 精确计算视图可见性、相对位置的基础。
@@ -39,7 +39,7 @@ tags:
 *   **单例模式 (Singleton)**: `+ (instancetype)shared` 确保全局只有一个播放管理器实例，方便各处访问和统一控制。
 *   **观察者模式 (Observer)**: KVO 和 `NSNotificationCenter` 都是观察者模式的体现，用于解耦不同组件间的通信。
 *   **外观模式 (Facade) - 某种程度上**: Manager 为上层（Cell、ViewController）提供了一个简化的接口来处理复杂的播放逻辑。
-*   **池化 (Pooling)**: `playerViewPool` 可以看作是一种资源池，管理 `CTVideoPlayerView` 及其关联的 `AVPlayerItem`。
+*   **池化 (Pooling)**: `playerViewPool` 可以看作是一种资源池，管理 `VideoPlayerView` 及其关联的 `AVPlayerItem`。
 *   **单一职责原则 (Single Responsibility Principle)**: Manager 专注于播放相关的逻辑，而不是混杂在 ViewController 或 Cell 中。
 *   **迪米特法则 (Law of Demeter) / 最少知识原则**: Cell 和 ViewController 只与 Manager 交互，不直接关心其他 Cell 或 AVPlayer 的细节。
 *   **状态模式 (State Pattern) - 隐式**: Manager 内部通过 `isScrolling`, `isMonitoring`, `playDelayTimer` 等属性和定时器来管理和响应不同的状态。
@@ -57,7 +57,7 @@ tags:
 *   **抽象接口**: `ShortDramaPlayManager` 的接口设计（如 `registerScrollView:`, `preparePlayerView:`, `startMonitoring`）就是将具体实现细节隐藏起来，提供清晰、稳定的服务。
 *   **责任分离**: 将播放控制的责任从 ViewController 和 Cell 中剥离出来，集中到 Manager。ViewController 负责视图展示和用户交互，Cell 负责自身UI和数据绑定，Manager 负责播放决策和控制。
 *   **状态管理**: 复杂的交互逻辑通常伴随着复杂的状态。Manager 需要维护这些状态（如是否滚动、是否监控、当前播放的视图等），并根据状态变化执行相应操作。
-*   **生命周期管理**: Manager 需要考虑其自身的生命周期，以及它所管理对象的生命周期（如 `AVPlayerItem` 的预加载和清理，`CTVideoPlayerView` 的注册和注销）。
+*   **生命周期管理**: Manager 需要考虑其自身的生命周期，以及它所管理对象的生命周期（如 `AVPlayerItem` 的预加载和清理，`VideoPlayerView` 的注册和注销）。
 
 ### 4. 刻意练习与项目实践
 
@@ -78,20 +78,20 @@ tags:
 ### 5. 具体到 `ShortDramaPlayManager` 的设计思路演进可能如下：
 
 1.  **基本需求**: 列表中视频要能自动播放。
-2.  **初步想法 (你的当前阶段)**: 每个 Cell 里的 `CTVideoPlayerView` 持有一个 `AVPlayer`，在 `UITableViewDelegate` 的 `scrollViewDidEndDecelerating:` 等方法里找到可见的 Cell，让它播放。
+2.  **初步想法 (你的当前阶段)**: 每个 Cell 里的 `VideoPlayerView` 持有一个 `AVPlayer`，在 `UITableViewDelegate` 的 `scrollViewDidEndDecelerating:` 等方法里找到可见的 Cell，让它播放。
 3.  **问题1**: 多个 `AVPlayer` 实例浪费资源，可能导致性能问题。
     *   **改进1**: 能否共享一个 `AVPlayer`？可以。`AVPlayer` 通过 `replaceCurrentItemWithPlayerItem:` 更换播放内容，通过设置 `AVPlayerLayer` 的 `player` 属性关联到不同的 View。
 4.  **问题2**: 播放逻辑散落在 ViewController 的 delegate 方法中，难以管理和复用。如果其他列表也需要这个功能怎么办？
     *   **改进2**: 把播放逻辑抽离出来，形成一个单独的类，比如 `VideoPlaybackManager`。
-5.  **问题3**: Manager 如何知道哪个 `UIScrollView` 在滚动？如何知道哪些 `CTVideoPlayerView` 是可见的并可以播放？
+5.  **问题3**: Manager 如何知道哪个 `UIScrollView` 在滚动？如何知道哪些 `VideoPlayerView` 是可见的并可以播放？
     *   **改进3.1 (ScrollView)**: Manager 提供注册接口 (`registerScrollView:`)，ViewController 在 `viewWillAppear` 时注册，`viewWillDisappear` 时注销。Manager 通过 KVO 监听已注册 `UIScrollView` 的 `contentOffset`。
-    *   **改进3.2 (PlayerView)**: `CTVideoPlayerView` 在创建或数据绑定时，通过 Manager 的 `preparePlayerView:withURL:` 方法将自己和视频 URL 注册到 Manager。Manager 内部维护一个池子 (`playerViewPool`) 来存储这些信息。
+    *   **改进3.2 (PlayerView)**: `VideoPlayerView` 在创建或数据绑定时，通过 Manager 的 `preparePlayerView:withURL:` 方法将自己和视频 URL 注册到 Manager。Manager 内部维护一个池子 (`playerViewPool`) 来存储这些信息。
 6.  **问题4**: 如何判断滚动停止？如何实现延迟播放？
     *   **改进4**: 引入 `NSTimer`。一个 timer (`scrollDetectionTimer`) 定期检查 `contentOffset` 是否变化，如果一段时间内没变，则认为滚动停止。滚动停止后再启动另一个 timer (`playDelayTimer`) 实现延迟播放。
 7.  **问题5**: 如何确定播放哪个视频？
-    *   **改进5**: 遍历所有注册到 Manager 且在可见 `UIScrollView` 中的 `CTVideoPlayerView`，计算它们在屏幕上的位置，找到最合适的（比如离屏幕中心最近的）。
+    *   **改进5**: 遍历所有注册到 Manager 且在可见 `UIScrollView` 中的 `VideoPlayerView`，计算它们在屏幕上的位置，找到最合适的（比如离屏幕中心最近的）。
 8.  **问题6**: 内存管理和生命周期？
-    *   **改进6**: 确保 KVO 观察者、通知观察者、Timer 都被正确移除和停止。`CTVideoPlayerView` 在复用或销毁时，要通知 Manager 清理相关资源 (`cleanupPlayerView:`)。Manager 要响应 App 进入后台/前台的事件。
+    *   **改进6**: 确保 KVO 观察者、通知观察者、Timer 都被正确移除和停止。`VideoPlayerView` 在复用或销毁时，要通知 Manager 清理相关资源 (`cleanupPlayerView:`)。Manager 要响应 App 进入后台/前台的事件。
 9.  **问题7**: 其他细节，如静音控制、播放结束处理等。
     *   **改进7**: 添加 `setMuted:`, 监听 `AVPlayerItemDidPlayToEndTimeNotification` 等。
 
