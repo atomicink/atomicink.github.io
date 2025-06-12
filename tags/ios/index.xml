@@ -84,7 +84,7 @@
 &lt;ul&gt;
 &lt;li&gt;&lt;strong&gt;&lt;code&gt;AVFoundation&lt;/code&gt;&lt;/strong&gt;:
 &lt;ul&gt;
-&lt;li&gt;&lt;strong&gt;&lt;code&gt;AVPlayer&lt;/code&gt; vs &lt;code&gt;AVPlayerItem&lt;/code&gt; vs &lt;code&gt;AVPlayerLayer&lt;/code&gt;&lt;/strong&gt;: Manager 的核心是共享一个 &lt;code&gt;AVPlayer&lt;/code&gt; 实例，通过切换 &lt;code&gt;AVPlayerItem&lt;/code&gt; 来播放不同视频，并将 &lt;code&gt;AVPlayer&lt;/code&gt; 关联到不同 &lt;code&gt;CTVideoPlayerView&lt;/code&gt; 的 &lt;code&gt;AVPlayerLayer&lt;/code&gt;。这是为了性能和资源优化。你需要理解这三者的关系和各自职责。&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;&lt;code&gt;AVPlayer&lt;/code&gt; vs &lt;code&gt;AVPlayerItem&lt;/code&gt; vs &lt;code&gt;AVPlayerLayer&lt;/code&gt;&lt;/strong&gt;: Manager 的核心是共享一个 &lt;code&gt;AVPlayer&lt;/code&gt; 实例，通过切换 &lt;code&gt;AVPlayerItem&lt;/code&gt; 来播放不同视频，并将 &lt;code&gt;AVPlayer&lt;/code&gt; 关联到不同 &lt;code&gt;VideoPlayerView&lt;/code&gt; 的 &lt;code&gt;AVPlayerLayer&lt;/code&gt;。这是为了性能和资源优化。你需要理解这三者的关系和各自职责。&lt;/li&gt;
 &lt;li&gt;&lt;strong&gt;&lt;code&gt;AVPlayerItem&lt;/code&gt; 状态和通知&lt;/strong&gt;: 如何预加载 &lt;code&gt;AVPlayerItem&lt;/code&gt; (&lt;code&gt;preparePlayerView:withURL:&lt;/code&gt;)，如何监听播放结束 (&lt;code&gt;AVPlayerItemDidPlayToEndTimeNotification&lt;/code&gt;) 并处理（如重播）。&lt;/li&gt;
 &lt;/ul&gt;
 &lt;/li&gt;
