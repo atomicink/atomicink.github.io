@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+  <channel>
+    <title>网络安全 on NonAtomicInk</title>
+    <link>https://atomicink.github.io/tags/%E7%BD%91%E7%BB%9C%E5%AE%89%E5%85%A8/</link>
+    <description>Recent content in 网络安全 on NonAtomicInk</description>
+    <image>
+      <title>NonAtomicInk</title>
+      <url>https://atomicink.github.io/images/avatar.png</url>
+      <link>https://atomicink.github.io/images/avatar.png</link>
+    </image>
+    <generator>Hugo -- 0.163.3</generator>
+    <language>zh-cn</language>
+    <lastBuildDate>Sat, 15 Jun 2013 00:00:00 +0800</lastBuildDate>
+    <atom:link href="https://atomicink.github.io/tags/%E7%BD%91%E7%BB%9C%E5%AE%89%E5%85%A8/index.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>Windows下编译WPA Supplicant</title>
+      <link>https://atomicink.github.io/posts/windows-xia-bian-yi-wpa-supplicant/</link>
+      <pubDate>Sat, 15 Jun 2013 00:00:00 +0800</pubDate>
+      <guid>https://atomicink.github.io/posts/windows-xia-bian-yi-wpa-supplicant/</guid>
+      <description>&lt;h1 id=&#34;下载winpcap&#34;&gt;下载WinPcap&lt;/h1&gt;
+&lt;p&gt;下载&lt;code&gt;WpdPack_4_0_2.zip&lt;/code&gt;，解压到&lt;code&gt;C:\dev\WpdPack&lt;/code&gt;。&lt;/p&gt;
+&lt;h1 id=&#34;编译openssl&#34;&gt;编译OpenSSL&lt;/h1&gt;
+&lt;ol&gt;
+&lt;li&gt;下载&lt;code&gt;openssl-1.0.1e.tar.gz&lt;/code&gt;并解压。&lt;/li&gt;
+&lt;li&gt;在&lt;code&gt;\include\openssl\x509v3.h&lt;/code&gt;里添加：&lt;/li&gt;
+&lt;/ol&gt;
+&lt;pre tabindex=&#34;0&#34;&gt;&lt;code&gt;#ifdef OPENSSL_SYS_WIN32
+    /* Under Win32 these are defined in wincrypt.h */  
+#undef X509_NAME
+#undef X509_CERT_PAIR
+#undef X509_EXTENSIONS
+#endif
+&lt;/code&gt;&lt;/pre&gt;&lt;ol start=&#34;3&#34;&gt;
+&lt;li&gt;安装ActivePerl&lt;/li&gt;
+&lt;li&gt;打开VS命令提示行，进入OpenSSL路径，依次输入以下命令：&lt;/li&gt;
+&lt;/ol&gt;
+&lt;pre tabindex=&#34;0&#34;&gt;&lt;code&gt;perl Configure VC-WIN32 no-asm --prefix= C:\dev\OpenSSL
+ms\do_ms
+nmake -f ms\ntdll.mak
+nmake -f ms\ntdll.mak install
+&lt;/code&gt;&lt;/pre&gt;&lt;h1 id=&#34;编译wpa-supplicant&#34;&gt;编译WPA Supplicant&lt;/h1&gt;
+&lt;p&gt;下载&lt;code&gt;wpa_supplicant-0.7.3.tar.gz&lt;/code&gt;并解压。
+用VS2008打开&lt;code&gt;vs2005\wpa_supplicant.sln&lt;/code&gt;，编译即可。&lt;/p&gt;
+&lt;h1 id=&#34;问题与解决&#34;&gt;问题与解决&lt;/h1&gt;
+&lt;p&gt;OpenSSL的宏定义和VS的wincrypt.h的宏定义冲突，需要按上述方法取消宏定义。
+wpa_supplicant-2.0在Windows下编译有很多问题，用0.7.3版可以编译。
+VS2005在编译时会提示“调试信息损坏,请重新编译模块”，经查询是VS2005自身的bug，改用VS2008可编译。&lt;/p&gt;</description>
+    </item>
+  </channel>
+</rss>

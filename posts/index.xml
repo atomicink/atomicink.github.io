@@ -9,10 +9,37 @@
       <url>https://atomicink.github.io/images/avatar.png</url>
       <link>https://atomicink.github.io/images/avatar.png</link>
     </image>
-    <generator>Hugo -- 0.147.8</generator>
+    <generator>Hugo -- 0.163.3</generator>
     <language>zh-cn</language>
-    <lastBuildDate>Mon, 09 Jun 2025 11:24:40 +0800</lastBuildDate>
+    <lastBuildDate>Wed, 01 Jul 2026 14:32:15 +0800</lastBuildDate>
     <atom:link href="https://atomicink.github.io/posts/index.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>Objective-C Block 安全使用指南</title>
+      <link>https://atomicink.github.io/posts/block-safety/</link>
+      <pubDate>Wed, 01 Jul 2026 14:32:15 +0800</pubDate>
+      <guid>https://atomicink.github.io/posts/block-safety/</guid>
+      <description>&lt;p&gt;在 Objective-C 编程中，&lt;strong&gt;调用未初始化或已被释放的 Block（即指针为 &lt;code&gt;nil&lt;/code&gt; 的 Block）会导致应用程序直接崩溃&lt;/strong&gt;。这是一条至关重要的开发红线。&lt;/p&gt;
+&lt;p&gt;本指南将深入探讨 Block 崩溃的底层原理、开发中的防错规范以及最佳实践。&lt;/p&gt;
+&lt;hr&gt;
+&lt;h2 id=&#34;核心原则&#34;&gt;核心原则&lt;/h2&gt;
+&lt;blockquote&gt;
+&lt;p&gt;&lt;strong&gt;⚠️ 重要：&lt;/strong&gt; 在 Objective-C 中，任何 Block 在被调用前，必须且强制进行非空（&lt;code&gt;nil&lt;/code&gt;）校验。&lt;/p&gt;
+&lt;/blockquote&gt;
+&lt;hr&gt;
+&lt;h2 id=&#34;1-为什么调用-nil-block-会崩溃&#34;&gt;1. 为什么调用 &lt;code&gt;nil&lt;/code&gt; Block 会崩溃？&lt;/h2&gt;
+&lt;p&gt;在 LLVM 编译器底层，Block 实际上被编译为一个 C 语言结构体（其对应的底层结构为 &lt;code&gt;Block_layout&lt;/code&gt;）。&lt;/p&gt;
+&lt;h3 id=&#34;block-底层内存布局-64位系统&#34;&gt;Block 底层内存布局 (64位系统)&lt;/h3&gt;
+&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; style=&#34;color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;&#34;&gt;&lt;code class=&#34;language-c&#34; data-lang=&#34;c&#34;&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;&lt;span style=&#34;color:#66d9ef&#34;&gt;struct&lt;/span&gt; Block_layout {
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;    &lt;span style=&#34;color:#66d9ef&#34;&gt;void&lt;/span&gt; &lt;span style=&#34;color:#f92672&#34;&gt;*&lt;/span&gt;isa;                         &lt;span style=&#34;color:#75715e&#34;&gt;// 偏移量 0 ~ 8 字节，指向 Block 的类对象 (如 _NSConcreteStackBlock)
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;    &lt;span style=&#34;color:#66d9ef&#34;&gt;volatile&lt;/span&gt; &lt;span style=&#34;color:#66d9ef&#34;&gt;int32_t&lt;/span&gt; flags;            &lt;span style=&#34;color:#75715e&#34;&gt;// 偏移量 8 ~ 12 字节，标识位
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;    &lt;span style=&#34;color:#66d9ef&#34;&gt;int32_t&lt;/span&gt; reserved;                  &lt;span style=&#34;color:#75715e&#34;&gt;// 偏移量 12 ~ 16 字节，保留字段
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;    &lt;span style=&#34;color:#66d9ef&#34;&gt;void&lt;/span&gt; (&lt;span style=&#34;color:#f92672&#34;&gt;*&lt;/span&gt;invoke)(&lt;span style=&#34;color:#66d9ef&#34;&gt;void&lt;/span&gt; &lt;span style=&#34;color:#f92672&#34;&gt;*&lt;/span&gt;, ...);       &lt;span style=&#34;color:#75715e&#34;&gt;// 偏移量 16 字节 (即 0x10)，指向 Block 内部代码执行的函数指针
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;    &lt;span style=&#34;color:#66d9ef&#34;&gt;struct&lt;/span&gt; Block_descriptor_1 &lt;span style=&#34;color:#f92672&#34;&gt;*&lt;/span&gt;descriptor; &lt;span style=&#34;color:#75715e&#34;&gt;// 偏移量 24 字节
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;    &lt;span style=&#34;color:#75715e&#34;&gt;// ... 后续为捕获的外部变量
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;};
+&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;&lt;h3 id=&#34;崩溃执行逻辑&#34;&gt;崩溃执行逻辑&lt;/h3&gt;
+&lt;p&gt;当你在代码中直接执行调用时：&lt;/p&gt;</description>
+    </item>
     <item>
       <title>关于 Block 与异步重试的设计模式</title>
       <link>https://atomicink.github.io/posts/guan-yu-block-yu-yi-bu-chong-shi-de-she-ji-mo-shi/</link>
@@ -24,19 +51,19 @@
 &lt;p&gt;我们以一个通用的重试辅助方法 &lt;code&gt;executeRetryableTask&lt;/code&gt; 为例，对比两种实现。&lt;/p&gt;
 &lt;h4 id=&#34;方案一复杂的-block-自引用有缺陷&#34;&gt;方案一：复杂的 Block 自引用（有缺陷）&lt;/h4&gt;
 &lt;p&gt;这种方案试图将重试逻辑封装在一个自包含的 Block 单元内，通过 &amp;ldquo;weak/strong dance&amp;rdquo; 的变体来避免循环引用。&lt;/p&gt;
-&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; style=&#34;color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;&#34;&gt;&lt;code class=&#34;language-objective-c&#34; data-lang=&#34;objective-c&#34;&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;&lt;span style=&#34;color:#75715e&#34;&gt;// 方案一：复杂的 Block 自引用
-&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;&lt;span style=&#34;color:#75715e&#34;&gt;&lt;/span&gt;- (&lt;span style=&#34;color:#66d9ef&#34;&gt;void&lt;/span&gt;)&lt;span style=&#34;color:#a6e22e&#34;&gt;executeRetryableTask:&lt;/span&gt;(RetryableApiCallBlock)apiCall
+&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; style=&#34;color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;&#34;&gt;&lt;code class=&#34;language-objective-c&#34; data-lang=&#34;objective-c&#34;&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;&lt;span style=&#34;color:#75715e&#34;&gt;// 方案一：复杂的 Block 自引用
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;- (&lt;span style=&#34;color:#66d9ef&#34;&gt;void&lt;/span&gt;)&lt;span style=&#34;color:#a6e22e&#34;&gt;executeRetryableTask:&lt;/span&gt;(RetryableApiCallBlock)apiCall
 &lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;                  &lt;span style=&#34;color:#a6e22e&#34;&gt;maxRetries:&lt;/span&gt;(NSInteger)maxRetries
 &lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;               &lt;span style=&#34;color:#a6e22e&#34;&gt;retryInterval:&lt;/span&gt;(NSTimeInterval)retryInterval
 &lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;                  &lt;span style=&#34;color:#a6e22e&#34;&gt;completion:&lt;/span&gt;(RetryCompletionBlock)completion {
 &lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;
 &lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;    &lt;span style=&#34;color:#66d9ef&#34;&gt;__block&lt;/span&gt; NSInteger currentRetryCount &lt;span style=&#34;color:#f92672&#34;&gt;=&lt;/span&gt; &lt;span style=&#34;color:#ae81ff&#34;&gt;0&lt;/span&gt;;
 &lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;    &lt;span style=&#34;color:#66d9ef&#34;&gt;void&lt;/span&gt; (&lt;span style=&#34;color:#f92672&#34;&gt;^&lt;/span&gt;&lt;span style=&#34;color:#66d9ef&#34;&gt;__block&lt;/span&gt; &lt;span style=&#34;color:#66d9ef&#34;&gt;__weak&lt;/span&gt; weakAttemptBlock)(&lt;span style=&#34;color:#66d9ef&#34;&gt;void&lt;/span&gt;); &lt;span style=&#34;color:#75715e&#34;&gt;// 弱引用指针
-&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;&lt;span style=&#34;color:#75715e&#34;&gt;&lt;/span&gt;    &lt;span style=&#34;color:#66d9ef&#34;&gt;void&lt;/span&gt; (&lt;span style=&#34;color:#f92672&#34;&gt;^&lt;/span&gt;attemptBlock)(&lt;span style=&#34;color:#66d9ef&#34;&gt;void&lt;/span&gt;); &lt;span style=&#34;color:#75715e&#34;&gt;// 局部变量，存储在栈上
-&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;&lt;span style=&#34;color:#75715e&#34;&gt;&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;    &lt;span style=&#34;color:#66d9ef&#34;&gt;void&lt;/span&gt; (&lt;span style=&#34;color:#f92672&#34;&gt;^&lt;/span&gt;attemptBlock)(&lt;span style=&#34;color:#66d9ef&#34;&gt;void&lt;/span&gt;); &lt;span style=&#34;color:#75715e&#34;&gt;// 局部变量，存储在栈上
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;
 &lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;    attemptBlock &lt;span style=&#34;color:#f92672&#34;&gt;=&lt;/span&gt; &lt;span style=&#34;color:#f92672&#34;&gt;^&lt;/span&gt;{
 &lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;        &lt;span style=&#34;color:#66d9ef&#34;&gt;void&lt;/span&gt; (&lt;span style=&#34;color:#f92672&#34;&gt;^&lt;/span&gt;strongAttemptBlock)(&lt;span style=&#34;color:#66d9ef&#34;&gt;void&lt;/span&gt;) &lt;span style=&#34;color:#f92672&#34;&gt;=&lt;/span&gt; weakAttemptBlock; &lt;span style=&#34;color:#75715e&#34;&gt;// 试图从弱引用恢复强引用
-&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;&lt;span style=&#34;color:#75715e&#34;&gt;&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;
 &lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;        apiCall(&lt;span style=&#34;color:#f92672&#34;&gt;^&lt;/span&gt;(&lt;span style=&#34;color:#66d9ef&#34;&gt;id&lt;/span&gt; responseObject) { &lt;span style=&#34;color:#75715e&#34;&gt;/* ... 成功 ... */&lt;/span&gt; }, 
 &lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;                &lt;span style=&#34;color:#f92672&#34;&gt;^&lt;/span&gt;(NSError &lt;span style=&#34;color:#f92672&#34;&gt;*&lt;/span&gt;error) {
 &lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;            currentRetryCount&lt;span style=&#34;color:#f92672&#34;&gt;++&lt;/span&gt;;
@@ -44,7 +71,7 @@
 &lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;            &lt;span style=&#34;color:#66d9ef&#34;&gt;else&lt;/span&gt; {
 &lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;                dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(retryInterval &lt;span style=&#34;color:#f92672&#34;&gt;*&lt;/span&gt; NSEC_PER_SEC)), dispatch_get_main_queue(), &lt;span style=&#34;color:#f92672&#34;&gt;^&lt;/span&gt;{
 &lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;                    &lt;span style=&#34;color:#66d9ef&#34;&gt;if&lt;/span&gt; (strongAttemptBlock) { &lt;span style=&#34;color:#75715e&#34;&gt;// Bug 所在：strongAttemptBlock 在此会是 nil
-&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;&lt;span style=&#34;color:#75715e&#34;&gt;&lt;/span&gt;                        strongAttemptBlock();
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;                        strongAttemptBlock();
 &lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;                    }
 &lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;                });
 &lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;            }
@@ -58,50 +85,46 @@
 &lt;p&gt;这种方案利用简单的递归调用，通过参数传递状态，代码直观且健壮。&lt;/p&gt;</description>
     </item>
     <item>
-      <title>短剧播放器管理设计与实现</title>
+      <title>短剧列表播放器的设计与实现 (ShortDramaPlayManager)</title>
       <link>https://atomicink.github.io/posts/short-drama-player-manager/</link>
       <pubDate>Fri, 30 May 2025 16:38:50 +0800</pubDate>
       <guid>https://atomicink.github.io/posts/short-drama-player-manager/</guid>
-      <description>&lt;p&gt;从你目前“只能在 ViewController 的滚动逻辑里判断，AVPlayer 只会每个 PlayerView 持有一个”的状态，到能够设计并实现 &lt;code&gt;ShortDramaPlayManager&lt;/code&gt; 这样的复杂度和抽象程度，确实需要一个系统性的提升过程。&lt;/p&gt;
-&lt;p&gt;这不是一蹴而就的，而是经验、知识和刻意练习的积累。下面我将从几个方面为你剖析如何提升：&lt;/p&gt;
-&lt;h3 id=&#34;1-深化对-objective-c-和-ios-sdk-的理解-不仅仅是会用&#34;&gt;1. 深化对 Objective-C 和 iOS SDK 的理解 (不仅仅是“会用”)&lt;/h3&gt;
-&lt;p&gt;你列出的核心技能是基础，但要达到 &lt;code&gt;ShortDramaPlayManager&lt;/code&gt; 的水平，需要对这些技能有更深的理解和应用：&lt;/p&gt;
+      <description>&lt;p&gt;在实现类似抖音短视频或短剧类列表滑动播放的功能时，开发者常犯的错误是在每一个列表 Cell（或者每个 PlayerView）中都创建一个独立的 &lt;code&gt;AVPlayer&lt;/code&gt; 实例，并在 &lt;code&gt;UIScrollView&lt;/code&gt; 的 Delegate 滚动回调里硬编码各种判断。&lt;/p&gt;
+&lt;p&gt;这种设计存在两个致命缺点：&lt;/p&gt;
+&lt;ol&gt;
+&lt;li&gt;&lt;strong&gt;资源开销巨大&lt;/strong&gt;：创建多个 &lt;code&gt;AVPlayer&lt;/code&gt; 实例会导致 CPU、内存以及解码器资源的极大浪费，容易引发滑动卡顿。&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;代码高耦合、低复用&lt;/strong&gt;：播放逻辑与 ViewController 深度绑定，当其它页面（如推荐页、个人作品页）也需要类似功能时，代码难以迁移。&lt;/li&gt;
+&lt;/ol&gt;
+&lt;p&gt;本文将介绍一种更优雅的架构设计 —— 引入一个全局集中的 &lt;strong&gt;短剧播放管理器（&lt;code&gt;ShortDramaPlayManager&lt;/code&gt;）&lt;/strong&gt;。该方案核心思想是&lt;strong&gt;共享单个 &lt;code&gt;AVPlayer&lt;/code&gt; 实例&lt;/strong&gt;与&lt;strong&gt;滚动监听解耦&lt;/strong&gt;，并在此基础上处理复杂的可见性计算与生命周期管理。&lt;/p&gt;
+&lt;hr&gt;
+&lt;h2 id=&#34;1-核心设计原则&#34;&gt;1. 核心设计原则&lt;/h2&gt;
+&lt;p&gt;一个健壮的短剧播放管理器应当遵循以下原则：&lt;/p&gt;
 &lt;ul&gt;
-&lt;li&gt;&lt;strong&gt;Objective-C Runtime&lt;/strong&gt;:
-&lt;ul&gt;
-&lt;li&gt;&lt;strong&gt;KVO (Key-Value Observing)&lt;/strong&gt;: &lt;code&gt;ShortDramaPlayManager&lt;/code&gt; 通过 KVO 监听 &lt;code&gt;UIScrollView&lt;/code&gt; 的 &lt;code&gt;contentOffset&lt;/code&gt; 和 &lt;code&gt;AVPlayer&lt;/code&gt; 的 &lt;code&gt;timeControlStatus&lt;/code&gt;。你需要理解 KVO 的工作原理、如何正确添加和移除观察者（注意 &lt;code&gt;context&lt;/code&gt; 的使用、&lt;code&gt;@try-@catch&lt;/code&gt; 避免崩溃）、以及潜在的陷阱（如父类也观察了同一个属性、忘记移除观察者导致的崩溃）。&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;消息传递&lt;/strong&gt;: 虽然不直接体现在这个 Manager 中，但理解消息传递机制有助于你设计更灵活的接口和回调。&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;共享单例（Singleton &amp;amp; Facade）&lt;/strong&gt;：全局使用唯一的播放管理器和 &lt;code&gt;AVPlayer&lt;/code&gt; 实例，通过 &lt;code&gt;replaceCurrentItemWithPlayerItem:&lt;/code&gt; 切换视频流。同时将其动态绑定至当前可见 Cell 的 &lt;code&gt;AVPlayerLayer&lt;/code&gt; 上。&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;单一职责原则（SRP）&lt;/strong&gt;：ViewController 仅负责视图展示和交互，Cell 负责 UI 数据绑定，而播放决策、资源预加载、播放状态管理全部内聚于 &lt;code&gt;ShortDramaPlayManager&lt;/code&gt;。&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;非侵入性滚动监听&lt;/strong&gt;：不通过 &lt;code&gt;UIScrollViewDelegate&lt;/code&gt; 侵入 ViewController 逻辑，而是让 Manager 通过 KVO 监听 &lt;code&gt;UIScrollView&lt;/code&gt; 的 &lt;code&gt;contentOffset&lt;/code&gt; 变化，从而完全独立于控制器。&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;最少知识原则（迪米特法则）&lt;/strong&gt;：Cell 和 ViewController 仅与 Manager 交互，不关心 &lt;code&gt;AVPlayer&lt;/code&gt; 及底层的通知等细节。&lt;/li&gt;
 &lt;/ul&gt;
-&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Blocks&lt;/strong&gt;: Manager 中大量使用了 block（例如 &lt;code&gt;NSTimer&lt;/code&gt; 的 target-action 模式可以用 block 替代，GCD 的使用）。你需要熟练掌握 block 的语法、内存管理（&lt;code&gt;__weak&lt;/code&gt;, &lt;code&gt;__strong&lt;/code&gt; self）、以及作为参数和返回值的使用。&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;内存管理 (ARC/MRC)&lt;/strong&gt;:
-&lt;ul&gt;
-&lt;li&gt;&lt;strong&gt;强引用循环 (Retain Cycles)&lt;/strong&gt;: &lt;code&gt;NSTimer&lt;/code&gt; 持有 target，如果 target 也强持有 timer，就会循环引用。KVO、&lt;code&gt;NSNotificationCenter&lt;/code&gt; 的观察者也可能导致循环引用。Manager 中通过在 &lt;code&gt;dealloc&lt;/code&gt; 和特定时机移除观察者、停止 timer 来避免。你需要培养对潜在循环引用的敏感度。&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;对象生命周期&lt;/strong&gt;: 理解对象的创建、持有、释放过程，尤其是在集合类（&lt;code&gt;NSDictionary&lt;/code&gt;, &lt;code&gt;NSMutableSet&lt;/code&gt;）中管理对象时。&lt;/li&gt;
-&lt;/ul&gt;
-&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;iOS SDK&lt;/strong&gt;:
-&lt;ul&gt;
-&lt;li&gt;&lt;strong&gt;&lt;code&gt;AVFoundation&lt;/code&gt;&lt;/strong&gt;:
-&lt;ul&gt;
-&lt;li&gt;&lt;strong&gt;&lt;code&gt;AVPlayer&lt;/code&gt; vs &lt;code&gt;AVPlayerItem&lt;/code&gt; vs &lt;code&gt;AVPlayerLayer&lt;/code&gt;&lt;/strong&gt;: Manager 的核心是共享一个 &lt;code&gt;AVPlayer&lt;/code&gt; 实例，通过切换 &lt;code&gt;AVPlayerItem&lt;/code&gt; 来播放不同视频，并将 &lt;code&gt;AVPlayer&lt;/code&gt; 关联到不同 &lt;code&gt;VideoPlayerView&lt;/code&gt; 的 &lt;code&gt;AVPlayerLayer&lt;/code&gt;。这是为了性能和资源优化。你需要理解这三者的关系和各自职责。&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;&lt;code&gt;AVPlayerItem&lt;/code&gt; 状态和通知&lt;/strong&gt;: 如何预加载 &lt;code&gt;AVPlayerItem&lt;/code&gt; (&lt;code&gt;preparePlayerView:withURL:&lt;/code&gt;)，如何监听播放结束 (&lt;code&gt;AVPlayerItemDidPlayToEndTimeNotification&lt;/code&gt;) 并处理（如重播）。&lt;/li&gt;
-&lt;/ul&gt;
-&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;&lt;code&gt;UIScrollView&lt;/code&gt;&lt;/strong&gt;:
-&lt;ul&gt;
-&lt;li&gt;&lt;strong&gt;&lt;code&gt;contentOffset&lt;/code&gt;, &lt;code&gt;contentInset&lt;/code&gt;, &lt;code&gt;bounds&lt;/code&gt;&lt;/strong&gt;: 精确计算视图可见性、相对位置的基础。&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Delegate vs KVO&lt;/strong&gt;: Manager 选择 KVO 监听 &lt;code&gt;contentOffset&lt;/code&gt;，而不是依赖 delegate。这使得 Manager 可以独立于 ViewController，并且可以同时管理多个 &lt;code&gt;UIScrollView&lt;/code&gt;。&lt;/li&gt;
-&lt;/ul&gt;
-&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;&lt;code&gt;NSNotificationCenter&lt;/code&gt;&lt;/strong&gt;: 用于应用生命周期事件（前后台切换）的响应，以及可能的内部事件通知。&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;&lt;code&gt;NSTimer&lt;/code&gt;&lt;/strong&gt;: 用于实现延迟操作（滚动停止后播放、滚动检测）。注意 timer 的精度问题、RunLoop 模式，以及及时 &lt;code&gt;invalidate&lt;/code&gt;。&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;&lt;code&gt;UIView&lt;/code&gt; 坐标转换&lt;/strong&gt;: &lt;code&gt;convertRect:toView:&lt;/code&gt; 和 &lt;code&gt;convertPoint:fromView:&lt;/code&gt; 对于判断视图在屏幕上的位置至关重要 (&lt;code&gt;isPlayerViewInReasonableRange&lt;/code&gt;)。&lt;/li&gt;
-&lt;/ul&gt;
-&lt;/li&gt;
-&lt;/ul&gt;
-&lt;h3 id=&#34;2-学习和应用设计模式与原则&#34;&gt;2. 学习和应用设计模式与原则&lt;/h3&gt;
-&lt;p&gt;&lt;code&gt;ShortDramaPlayManager&lt;/code&gt; 体现了多种设计模式和原则：&lt;/p&gt;</description>
+&lt;hr&gt;
+&lt;h2 id=&#34;2-系统核心架构与实现步骤&#34;&gt;2. 系统核心架构与实现步骤&lt;/h2&gt;
+&lt;h3 id=&#34;21-播放器单例与视图绑定&#34;&gt;2.1 播放器单例与视图绑定&lt;/h3&gt;
+&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; style=&#34;color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;&#34;&gt;&lt;code class=&#34;language-objc&#34; data-lang=&#34;objc&#34;&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;&lt;span style=&#34;color:#75715e&#34;&gt;// ShortDramaPlayManager.h
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;&lt;span style=&#34;color:#66d9ef&#34;&gt;@interface&lt;/span&gt; &lt;span style=&#34;color:#a6e22e&#34;&gt;ShortDramaPlayManager&lt;/span&gt; : &lt;span style=&#34;color:#a6e22e&#34;&gt;NSObject&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;+ (&lt;span style=&#34;color:#66d9ef&#34;&gt;instancetype&lt;/span&gt;)&lt;span style=&#34;color:#a6e22e&#34;&gt;sharedManager&lt;/span&gt;;
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;&lt;span style=&#34;color:#75715e&#34;&gt;// 注册监听的 ScrollView
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;- (&lt;span style=&#34;color:#66d9ef&#34;&gt;void&lt;/span&gt;)&lt;span style=&#34;color:#a6e22e&#34;&gt;registerScrollView:&lt;/span&gt;(UIScrollView &lt;span style=&#34;color:#f92672&#34;&gt;*&lt;/span&gt;)scrollView;
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;&lt;span style=&#34;color:#75715e&#34;&gt;// 解除注册
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;- (&lt;span style=&#34;color:#66d9ef&#34;&gt;void&lt;/span&gt;)&lt;span style=&#34;color:#a6e22e&#34;&gt;unregisterScrollView:&lt;/span&gt;(UIScrollView &lt;span style=&#34;color:#f92672&#34;&gt;*&lt;/span&gt;)scrollView;
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;&lt;span style=&#34;color:#75715e&#34;&gt;// 预加载/注册播放容器
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;- (&lt;span style=&#34;color:#66d9ef&#34;&gt;void&lt;/span&gt;)&lt;span style=&#34;color:#a6e22e&#34;&gt;preparePlayerView:&lt;/span&gt;(UIView &lt;span style=&#34;color:#f92672&#34;&gt;*&lt;/span&gt;)playerView &lt;span style=&#34;color:#a6e22e&#34;&gt;withURL:&lt;/span&gt;(NSURL &lt;span style=&#34;color:#f92672&#34;&gt;*&lt;/span&gt;)url;
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;&lt;span style=&#34;color:#75715e&#34;&gt;// 清理播放容器（在 Cell 复用 prepareForReuse 时调用）
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;- (&lt;span style=&#34;color:#66d9ef&#34;&gt;void&lt;/span&gt;)&lt;span style=&#34;color:#a6e22e&#34;&gt;cleanupPlayerView:&lt;/span&gt;(UIView &lt;span style=&#34;color:#f92672&#34;&gt;*&lt;/span&gt;)playerView;
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;&lt;span style=&#34;color:#66d9ef&#34;&gt;@end&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;&lt;p&gt;在具体实现中，Manager 内部持有唯一一个 &lt;code&gt;AVPlayer&lt;/code&gt;。当决定播放某一个 &lt;code&gt;playerView&lt;/code&gt; 时，将该播放器的 &lt;code&gt;AVPlayerLayer&lt;/code&gt; 动态 add/embed 到该 &lt;code&gt;playerView&lt;/code&gt; 上：&lt;/p&gt;</description>
     </item>
     <item>
       <title>YYWebImage 在 Masonry 宽度不符预期的问题</title>
@@ -110,7 +133,7 @@
       <guid>https://atomicink.github.io/posts/yywebimage-zai-masonry-kuan-du-bu-fu-yu-qi-de-wen-ti/</guid>
       <description>&lt;h3 id=&#34;问题场景&#34;&gt;问题场景&lt;/h3&gt;
 &lt;p&gt;假设我们有如下布局代码，目标是在一个容器 &lt;code&gt;logoTitleContainer&lt;/code&gt; 内居中显示一个 Logo 图片 &lt;code&gt;_appLogoImageView&lt;/code&gt;，并指定其高度为 20 points：&lt;/p&gt;
-&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; style=&#34;color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;&#34;&gt;&lt;code class=&#34;language-objectivec&#34; data-lang=&#34;objectivec&#34;&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;UIView &lt;span style=&#34;color:#f92672&#34;&gt;*&lt;/span&gt;logoTitleContainer &lt;span style=&#34;color:#f92672&#34;&gt;=&lt;/span&gt; [[UIView alloc] init];
+&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; style=&#34;color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;&#34;&gt;&lt;code class=&#34;language-objectivec&#34; data-lang=&#34;objectivec&#34;&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;UIView &lt;span style=&#34;color:#f92672&#34;&gt;*&lt;/span&gt;logoTitleContainer &lt;span style=&#34;color:#f92672&#34;&gt;=&lt;/span&gt; [[UIView alloc] init];
 &lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;logoTitleContainer.backgroundColor &lt;span style=&#34;color:#f92672&#34;&gt;=&lt;/span&gt; [UIColor clearColor];
 &lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;[_containerView addSubview:logoTitleContainer];
 &lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;[logoTitleContainer mas_makeConstraints:&lt;span style=&#34;color:#f92672&#34;&gt;^&lt;/span&gt;(MASConstraintMaker &lt;span style=&#34;color:#f92672&#34;&gt;*&lt;/span&gt;make) {
@@ -121,7 +144,7 @@
 &lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;}];
 &lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;
 &lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;&lt;span style=&#34;color:#75715e&#34;&gt;// Logo ImageView
-&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;&lt;span style=&#34;color:#75715e&#34;&gt;&lt;/span&gt;_appLogoImageView &lt;span style=&#34;color:#f92672&#34;&gt;=&lt;/span&gt; [[UIImageView alloc] init];
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;_appLogoImageView &lt;span style=&#34;color:#f92672&#34;&gt;=&lt;/span&gt; [[UIImageView alloc] init];
 &lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;_appLogoImageView.contentMode &lt;span style=&#34;color:#f92672&#34;&gt;=&lt;/span&gt; UIViewContentModeScaleAspectFit;
 &lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;[logoTitleContainer addSubview:_appLogoImageView];
 &lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;[_appLogoImageView mas_makeConstraints:&lt;span style=&#34;color:#f92672&#34;&gt;^&lt;/span&gt;(MASConstraintMaker &lt;span style=&#34;color:#f92672&#34;&gt;*&lt;/span&gt;make) {
@@ -132,77 +155,78 @@
 &lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;}];
 &lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;
 &lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;&lt;span style=&#34;color:#75715e&#34;&gt;// 加载网络图片 (原始尺寸 210x44 像素)
-&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;&lt;span style=&#34;color:#75715e&#34;&gt;&lt;/span&gt;NSURL &lt;span style=&#34;color:#f92672&#34;&gt;*&lt;/span&gt;imageUrl &lt;span style=&#34;color:#f92672&#34;&gt;=&lt;/span&gt; [NSURL URLWithString:&lt;span style=&#34;color:#e6db74&#34;&gt;@&amp;#34;YOUR_IMAGE_URL_HERE&amp;#34;&lt;/span&gt;];
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;NSURL &lt;span style=&#34;color:#f92672&#34;&gt;*&lt;/span&gt;imageUrl &lt;span style=&#34;color:#f92672&#34;&gt;=&lt;/span&gt; [NSURL URLWithString:&lt;span style=&#34;color:#e6db74&#34;&gt;@&amp;#34;YOUR_IMAGE_URL_HERE&amp;#34;&lt;/span&gt;];
 &lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;[_appLogoImageView yy_setImageWithURL:imageUrl placeholder:nil];
 &lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;&lt;p&gt;&lt;strong&gt;预期效果：&lt;/strong&gt; &lt;code&gt;_appLogoImageView&lt;/code&gt; 的高度被固定为 20 points，&lt;code&gt;ScaleAspectFit&lt;/code&gt; 模式会根据图片原始宽高比（210/44 ≈ 4.77）计算出适应此高度的宽度（20 * 4.77 ≈ 95.4 points），图片应该以此尺寸显示在容器中心。&lt;/p&gt;</description>
     </item>
     <item>
-      <title>Protocol 实践思维养成</title>
+      <title>iOS 架构设计：面向接口 (Protocol) 的开发思维养成</title>
       <link>https://atomicink.github.io/posts/protocol/</link>
       <pubDate>Wed, 02 Apr 2025 16:45:42 +0800</pubDate>
       <guid>https://atomicink.github.io/posts/protocol/</guid>
-      <description>&lt;p&gt;很多开发者（包括经验丰富的）都会遇到类似情况：明明知道某个技术概念（比如 Protocol），但在实际编码时却想不起来用。这其实是一个非常普遍的学习阶段现象。&lt;/p&gt;
-&lt;h3 id=&#34;一为什么知道-protocol-却想不起用&#34;&gt;&lt;strong&gt;一、为什么知道 Protocol 却想不起用？&lt;/strong&gt;&lt;/h3&gt;
-&lt;h3 id=&#34;1-知识与应用存在断层&#34;&gt;1. &lt;strong&gt;知识与应用存在断层&lt;/strong&gt;&lt;/h3&gt;
+      <description>&lt;p&gt;在 iOS 开发中，许多开发者都会遇到一种奇怪的现象：明明熟悉 &lt;code&gt;Protocol&lt;/code&gt;（协议）的语法，甚至能熟练背诵“代理模式”，但在实际编写业务代码时，第一反应往往是写出一堆 &lt;code&gt;if-else&lt;/code&gt; 或 &lt;code&gt;isKindOfClass:&lt;/code&gt;，很难自发地想到用 &lt;code&gt;Protocol&lt;/code&gt; 来进行抽象解耦。&lt;/p&gt;
+&lt;p&gt;这种“知道却想不起来用”的现象，本质上是&lt;strong&gt;具体实现思维&lt;/strong&gt;与&lt;strong&gt;面向接口设计思维&lt;/strong&gt;之间的断层。本文将分析这其中的思维误区，并探讨如何建立起自然的 &lt;code&gt;Protocol&lt;/code&gt; 行为抽象直觉。&lt;/p&gt;
+&lt;hr&gt;
+&lt;h2 id=&#34;1-为什么我们想不起使用-protocol&#34;&gt;1. 为什么我们想不起使用 Protocol？&lt;/h2&gt;
+&lt;h3 id=&#34;11-惯性思维与过度关注细节&#34;&gt;1.1 惯性思维与过度关注细节&lt;/h3&gt;
+&lt;p&gt;在面临紧急的业务迭代时，大脑倾向于调用最直接、最不需要额外设计的调用链。例如：&lt;/p&gt;
 &lt;ul&gt;
-&lt;li&gt;&lt;strong&gt;知道 ≠ 会用&lt;/strong&gt;：学习技术概念时，我们往往停留在&amp;quot;知道它是什么&amp;quot;，但缺乏&amp;quot;什么时候用它&amp;quot;的直觉。&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;示例&lt;/strong&gt;：就像知道螺丝刀的存在，但看到松动的螺丝时，第一反应可能是用手去拧，而不是找螺丝刀。&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;直觉思维&lt;/strong&gt;：“我需要在这个方法里判断不同的控制器类型，然后执行对应的分享次数增加。” -&amp;gt; “用 &lt;code&gt;isKindOfClass:&lt;/code&gt; 判断类型吧，直接写 &lt;code&gt;if-else&lt;/code&gt; 最快。”&lt;/li&gt;
+&lt;li&gt;这种路径虽然简单，却忽略了对共同行为的抽象，属于典型的&lt;strong&gt;面向实现编程&lt;/strong&gt;。&lt;/li&gt;
 &lt;/ul&gt;
-&lt;h3 id=&#34;2-惯性思维主导&#34;&gt;2. &lt;strong&gt;惯性思维主导&lt;/strong&gt;&lt;/h3&gt;
-&lt;ul&gt;
-&lt;li&gt;&lt;strong&gt;习惯性用 &lt;code&gt;if-else&lt;/code&gt;&lt;/strong&gt;：面对具体问题时，大脑会优先调用最熟悉的解决方案（比如条件分支），而不是评估所有可能性。&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;思维路径&lt;/strong&gt;：&lt;em&gt;&amp;ldquo;我需要判断不同类 → 用 &lt;code&gt;isKindOfClass:&lt;/code&gt; → 写一堆 &lt;code&gt;if-else&lt;/code&gt;&amp;quot;&lt;em&gt;而不是：&lt;/em&gt;&amp;ldquo;这些类有共同行为 → 应该抽象成协议&amp;rdquo;&lt;/em&gt;。&lt;/li&gt;
-&lt;/ul&gt;
-&lt;h3 id=&#34;3-缺乏设计模式的敏感度&#34;&gt;3. &lt;strong&gt;缺乏设计模式的敏感度&lt;/strong&gt;&lt;/h3&gt;
-&lt;ul&gt;
-&lt;li&gt;Protocol 的本质是&lt;strong&gt;抽象行为约定&lt;/strong&gt;，但初学者往往更关注具体实现细节（比如如何写方法），而忽略抽象设计。&lt;/li&gt;
-&lt;/ul&gt;
-&lt;h3 id=&#34;4-对-protocol-的理解不够深刻&#34;&gt;4. &lt;strong&gt;对 Protocol 的理解不够深刻&lt;/strong&gt;&lt;/h3&gt;
-&lt;ul&gt;
-&lt;li&gt;可能你目前对 Protocol 的认知停留在：
-&lt;ul&gt;
-&lt;li&gt;&amp;ldquo;它是声明方法的列表&amp;rdquo;（表面）&lt;/li&gt;
-&lt;li&gt;而不是：&amp;ldquo;它是解耦和扩展架构的工具&amp;rdquo;（本质）。&lt;/li&gt;
-&lt;/ul&gt;
-&lt;/li&gt;
-&lt;/ul&gt;
-&lt;h3 id=&#34;二如何培养用-protocol的思维&#34;&gt;&lt;strong&gt;二、如何培养「用 Protocol」的思维？&lt;/strong&gt;&lt;/h3&gt;
-&lt;h3 id=&#34;1-建立行为抽象的条件反射&#34;&gt;1. &lt;strong&gt;建立「行为抽象」的条件反射&lt;/strong&gt;&lt;/h3&gt;
-&lt;ul&gt;
-&lt;li&gt;&lt;strong&gt;遇到以下场景时，强制自己思考 Protocol&lt;/strong&gt;：
-&lt;ol&gt;
-&lt;li&gt;多个类有相同的方法名（比如你的 &lt;code&gt;incrementShareCount&lt;/code&gt;）。&lt;/li&gt;
-&lt;li&gt;需要判断对象是否能响应某个方法（&lt;code&gt;respondsToSelector:&lt;/code&gt;）。&lt;/li&gt;
-&lt;li&gt;代码中出现 &lt;code&gt;if ([obj isKindOfClass:[XXX class]])&lt;/code&gt;。&lt;/li&gt;
-&lt;li&gt;需要跨模块通信（如 Delegate 模式）。&lt;/li&gt;
-&lt;/ol&gt;
-&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;口诀&lt;/strong&gt;：&lt;em&gt;&amp;ldquo;重复方法？抽象它！类型判断？协议化！跨类调用？定义协议！&amp;rdquo;&lt;/em&gt;&lt;/li&gt;
-&lt;/ul&gt;
-&lt;h3 id=&#34;2-从模仿优秀代码开始&#34;&gt;2. &lt;strong&gt;从模仿优秀代码开始&lt;/strong&gt;&lt;/h3&gt;
+&lt;h3 id=&#34;12-缺乏对设计原则的敏感度&#34;&gt;1.2 缺乏对设计原则的敏感度&lt;/h3&gt;
+&lt;p&gt;&lt;code&gt;Protocol&lt;/code&gt; 的本质是&lt;strong&gt;行为约定&lt;/strong&gt;。如果不理解设计模式中的解耦价值，就会把 &lt;code&gt;Protocol&lt;/code&gt; 矮化为“仅仅是声明方法的列表”，在需要跨模块通信、消除组件耦合时，自然无法主动想到利用它作为架构设计的工具。&lt;/p&gt;
+&lt;hr&gt;
+&lt;h2 id=&#34;2-如何培养用-protocol的抽象直觉&#34;&gt;2. 如何培养「用 Protocol」的抽象直觉？&lt;/h2&gt;
+&lt;p&gt;要将 &lt;code&gt;Protocol&lt;/code&gt; 融入日常编码的肌肉记忆中，可以强制自己建立以下几个“条件反射”：&lt;/p&gt;
+&lt;h3 id=&#34;21-警惕-iskindofclass-和-respondstoselector&#34;&gt;2.1 警惕 &lt;code&gt;isKindOfClass:&lt;/code&gt; 和 &lt;code&gt;respondsToSelector:&lt;/code&gt;&lt;/h3&gt;
+&lt;p&gt;如果在业务代码中，频繁出现针对不同类的类型判断或选择器响应探测，这就说明代码已经存在了高耦合的隐患。&lt;/p&gt;
 &lt;ul&gt;
 &lt;li&gt;
-&lt;p&gt;&lt;strong&gt;研究 Apple 官方代码&lt;/strong&gt;：iOS SDK 中大量使用 Protocol（如 &lt;code&gt;UITableViewDataSource&lt;/code&gt;, &lt;code&gt;NSCopying&lt;/code&gt;）。思考为什么这些场景要用 Protocol。&lt;/p&gt;
-&lt;/li&gt;
+&lt;p&gt;&lt;strong&gt;重构前（面向具体类）&lt;/strong&gt;：&lt;/p&gt;
+&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; style=&#34;color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;&#34;&gt;&lt;code class=&#34;language-objc&#34; data-lang=&#34;objc&#34;&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;&lt;span style=&#34;color:#75715e&#34;&gt;// Helper 内部需要引入具体控制器的头文件，违反了开闭原则（OCP）
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;&lt;span style=&#34;color:#66d9ef&#34;&gt;if&lt;/span&gt; ([viewController isKindOfClass:[NewsDetailViewController &lt;span style=&#34;color:#66d9ef&#34;&gt;class&lt;/span&gt;]]) {
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;    [(NewsDetailViewController &lt;span style=&#34;color:#f92672&#34;&gt;*&lt;/span&gt;)viewController incrementShareCount];
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;} &lt;span style=&#34;color:#66d9ef&#34;&gt;else&lt;/span&gt; &lt;span style=&#34;color:#66d9ef&#34;&gt;if&lt;/span&gt; ([viewController isKindOfClass:[DramaPlayerViewController &lt;span style=&#34;color:#66d9ef&#34;&gt;class&lt;/span&gt;]]) {
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;    [(DramaPlayerViewController &lt;span style=&#34;color:#f92672&#34;&gt;*&lt;/span&gt;)viewController incrementShareCount];
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;}
+&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;&lt;/li&gt;
 &lt;li&gt;
-&lt;p&gt;&lt;strong&gt;示例&lt;/strong&gt;：&lt;/p&gt;
-&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; style=&#34;color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;&#34;&gt;&lt;code class=&#34;language-objectivec&#34; data-lang=&#34;objectivec&#34;&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;&lt;span style=&#34;color:#75715e&#34;&gt;// 为什么 UITableView 不直接提供数据，而是通过 DataSource 协议？
-&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;&lt;span style=&#34;color:#75715e&#34;&gt;// 答案：解耦！UITableView 不需要知道数据来源是数组、CoreData 还是网络。
-&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;&lt;/li&gt;
-&lt;/ul&gt;
-&lt;h3 id=&#34;3-重构练习将现有代码改为-protocol-实现&#34;&gt;3. &lt;strong&gt;重构练习：将现有代码改为 Protocol 实现&lt;/strong&gt;&lt;/h3&gt;
-&lt;ul&gt;
-&lt;li&gt;
-&lt;p&gt;&lt;strong&gt;具体步骤&lt;/strong&gt;：&lt;/p&gt;</description>
+&lt;p&gt;&lt;strong&gt;重构后（面向协议）&lt;/strong&gt;：
+定义一个表达“可增加分享计数行为”的协议：&lt;/p&gt;
+&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; style=&#34;color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;&#34;&gt;&lt;code class=&#34;language-objc&#34; data-lang=&#34;objc&#34;&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;&lt;span style=&#34;color:#66d9ef&#34;&gt;@protocol&lt;/span&gt; &lt;span style=&#34;color:#a6e22e&#34;&gt;ShareCountIncrementable&lt;/span&gt; &lt;span style=&#34;color:#f92672&#34;&gt;&amp;lt;&lt;/span&gt;NSObject&lt;span style=&#34;color:#f92672&#34;&gt;&amp;gt;&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;&lt;span style=&#34;color:#f92672&#34;&gt;-&lt;/span&gt; (&lt;span style=&#34;color:#66d9ef&#34;&gt;void&lt;/span&gt;)incrementShareCount;
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;&lt;span style=&#34;color:#66d9ef&#34;&gt;@end&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;&lt;p&gt;让所有需要该功能的控制器都遵守该协议，Helper 的代码即可瞬间简化为一行，并且未来新增类型时 Helper 完全不需要改动：&lt;/p&gt;</description>
     </item>
     <item>
       <title>ijkplayer iOS设置代理</title>
       <link>https://atomicink.github.io/posts/ijkplayer-ios-she-zhi-dai-li/</link>
       <pubDate>Tue, 04 Jun 2024 16:37:02 +0800</pubDate>
       <guid>https://atomicink.github.io/posts/ijkplayer-ios-she-zhi-dai-li/</guid>
-      <description>&lt;pre tabindex=&#34;0&#34;&gt;&lt;code&gt;    IJKFFOptions *op = [IJKFFOptions optionsByDefault];
-    [op setFormatOptionValue:@&amp;#34;http://127.0.0.1:80&amp;#34; forKey:@&amp;#34;http_proxy&amp;#34;];
-&lt;/code&gt;&lt;/pre&gt;</description>
+      <description>&lt;p&gt;在使用 &lt;code&gt;ijkplayer&lt;/code&gt; 进行 iOS 端视频播放器开发时，我们有时会遇到需要通过代理服务器加载视频流的场景。例如：&lt;/p&gt;
+&lt;ol&gt;
+&lt;li&gt;&lt;strong&gt;开发调试与抓包&lt;/strong&gt;：使用 Charles 或 Fiddler 等抓包工具拦截并分析视频流的请求与响应。&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;网络限制与加速&lt;/strong&gt;：在受限的网络环境下，必须通过特定的代理服务器才能访问视频源。&lt;/li&gt;
+&lt;/ol&gt;
+&lt;p&gt;在 &lt;code&gt;ijkplayer&lt;/code&gt; 中，我们可以通过配置 &lt;code&gt;IJKFFOptions&lt;/code&gt; 来轻松实现代理的设置。&lt;/p&gt;
+&lt;h3 id=&#34;配置方法&#34;&gt;配置方法&lt;/h3&gt;
+&lt;p&gt;在初始化 &lt;code&gt;IJKFFMoviePlayerController&lt;/code&gt; 之前，通过 &lt;code&gt;IJKFFOptions&lt;/code&gt; 设置 &lt;code&gt;format&lt;/code&gt; 选项中的 &lt;code&gt;http_proxy&lt;/code&gt; 键值：&lt;/p&gt;
+&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; style=&#34;color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;&#34;&gt;&lt;code class=&#34;language-objc&#34; data-lang=&#34;objc&#34;&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;&lt;span style=&#34;color:#75715e&#34;&gt;// 1. 创建默认性配置对象
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;IJKFFOptions &lt;span style=&#34;color:#f92672&#34;&gt;*&lt;/span&gt;options &lt;span style=&#34;color:#f92672&#34;&gt;=&lt;/span&gt; [IJKFFOptions optionsByDefault];
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;&lt;span style=&#34;color:#75715e&#34;&gt;// 2. 设置 HTTP 代理地址
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;&lt;span style=&#34;color:#75715e&#34;&gt;// 格式通常为 @&amp;#34;http://IP:PORT&amp;#34; 或 @&amp;#34;http://username:password@IP:PORT&amp;#34;
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;[options setFormatOptionValue:&lt;span style=&#34;color:#e6db74&#34;&gt;@&amp;#34;http://127.0.0.1:8080&amp;#34;&lt;/span&gt; forKey:&lt;span style=&#34;color:#e6db74&#34;&gt;@&amp;#34;http_proxy&amp;#34;&lt;/span&gt;];
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;&lt;span style=&#34;color:#75715e&#34;&gt;// 3. 使用配置好的 options 初始化播放器
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;self.player &lt;span style=&#34;color:#f92672&#34;&gt;=&lt;/span&gt; [[IJKFFMoviePlayerController alloc] initWithContentURL:videoURL withOptions:options];
+&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;&lt;h3 id=&#34;注意事项&#34;&gt;注意事项&lt;/h3&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;本地调试 (Loopback Address)&lt;/strong&gt;：如果在模拟器上调试并使用本地抓包工具，可以使用 &lt;code&gt;http://127.0.0.1:端口号&lt;/code&gt;。&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;真机调试 (LAN IP)&lt;/strong&gt;：如果是真机调试，&lt;code&gt;127.0.0.1&lt;/code&gt; 会指向手机自身，导致代理失效。此时应将代理地址设为电脑在局域网中的真实 IP 地址（例如 &lt;code&gt;http://192.168.1.100:8888&lt;/code&gt;），并确保手机和电脑处于同一 Wi-Fi 网络下。&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;HTTPS 支持&lt;/strong&gt;：如果视频源是 HTTPS 协议，请确认你的代理工具已配置好相应的 SSL 证书信任。&lt;/li&gt;
+&lt;/ul&gt;</description>
     </item>
     <item>
       <title>Pod 关于 unknown UUID 警告</title>
@@ -222,28 +246,58 @@
       <link>https://atomicink.github.io/posts/uitextview-xian-zhi-zi-shu/</link>
       <pubDate>Tue, 15 Dec 2015 00:00:00 +0800</pubDate>
       <guid>https://atomicink.github.io/posts/uitextview-xian-zhi-zi-shu/</guid>
-      <description>&lt;p&gt;一开始认为UITextView限制字数很简单，在delegate里处理一下shouldChangeTextInRange就行了：&lt;/p&gt;
-&lt;pre tabindex=&#34;0&#34;&gt;&lt;code&gt;//const NSInteger kMaxLength = 100;
-- (BOOL)textView:(UITextView *)textView shouldChangeTextInRange:(NSRange)range replacementText:(NSString *)text {
-    return textView.text.length + text.length - range.length &amp;lt;= kMaxLength;
-}
-&lt;/code&gt;&lt;/pre&gt;&lt;p&gt;没想到在使用拼音输入法的联想功能时并不触发这个方法。只好在textViewDidChange里强行限制了：&lt;/p&gt;
-&lt;pre tabindex=&#34;0&#34;&gt;&lt;code&gt;- (void)textViewDidChange:(UITextView *)textView {
-    if(textView.text.length &amp;gt; kMaxLength) {
-        textView.text = [textView.text substringToIndex:kMaxLength];
-    }
-}
-&lt;/code&gt;&lt;/pre&gt;</description>
+      <description>&lt;p&gt;一开始认为 &lt;code&gt;UITextView&lt;/code&gt; 限制字数很简单，在 delegate 里处理一下 &lt;code&gt;shouldChangeTextInRange&lt;/code&gt; 就行了：&lt;/p&gt;
+&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; style=&#34;color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;&#34;&gt;&lt;code class=&#34;language-objc&#34; data-lang=&#34;objc&#34;&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;&lt;span style=&#34;color:#75715e&#34;&gt;// const NSInteger kMaxLength = 100;
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;- (&lt;span style=&#34;color:#66d9ef&#34;&gt;BOOL&lt;/span&gt;)&lt;span style=&#34;color:#a6e22e&#34;&gt;textView:&lt;/span&gt;(UITextView &lt;span style=&#34;color:#f92672&#34;&gt;*&lt;/span&gt;)textView &lt;span style=&#34;color:#a6e22e&#34;&gt;shouldChangeTextInRange:&lt;/span&gt;(NSRange)range &lt;span style=&#34;color:#a6e22e&#34;&gt;replacementText:&lt;/span&gt;(NSString &lt;span style=&#34;color:#f92672&#34;&gt;*&lt;/span&gt;)text {
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;    &lt;span style=&#34;color:#66d9ef&#34;&gt;return&lt;/span&gt; textView.text.length &lt;span style=&#34;color:#f92672&#34;&gt;+&lt;/span&gt; text.length &lt;span style=&#34;color:#f92672&#34;&gt;-&lt;/span&gt; range.length &lt;span style=&#34;color:#f92672&#34;&gt;&amp;lt;=&lt;/span&gt; kMaxLength;
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;}
+&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;&lt;p&gt;没想到在使用拼音输入法的联想或中文输入时，输入法高亮拼音并不触发这个方法。于是，许多开发者选择在 &lt;code&gt;textViewDidChange:&lt;/code&gt; 里强行限制：&lt;/p&gt;
+&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; style=&#34;color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;&#34;&gt;&lt;code class=&#34;language-objc&#34; data-lang=&#34;objc&#34;&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;&lt;span style=&#34;color:#75715e&#34;&gt;// 🚫 存在 Bug 的实现方式
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;- (&lt;span style=&#34;color:#66d9ef&#34;&gt;void&lt;/span&gt;)&lt;span style=&#34;color:#a6e22e&#34;&gt;textViewDidChange:&lt;/span&gt;(UITextView &lt;span style=&#34;color:#f92672&#34;&gt;*&lt;/span&gt;)textView {
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;    &lt;span style=&#34;color:#66d9ef&#34;&gt;if&lt;/span&gt; (textView.text.length &lt;span style=&#34;color:#f92672&#34;&gt;&amp;gt;&lt;/span&gt; kMaxLength) {
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;        textView.text &lt;span style=&#34;color:#f92672&#34;&gt;=&lt;/span&gt; [textView.text substringToIndex:kMaxLength];
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;    }
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;}
+&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;&lt;h3 id=&#34;-潜在的-bug中文拼音输入的崩溃与截断问题&#34;&gt;⚠️ 潜在的 Bug：中文拼音输入的崩溃与截断问题&lt;/h3&gt;
+&lt;p&gt;上述在 &lt;code&gt;textViewDidChange:&lt;/code&gt; 中的强行截断，在中文拼音输入法下存在严重的缺陷：
+当用户正在打字输入拼音（尚未选定最终汉字，此时文本框中的拼音处于高亮选中的 &lt;strong&gt;markedText&lt;/strong&gt; 状态）时，拼音字符也是计入 &lt;code&gt;textView.text.length&lt;/code&gt; 的。&lt;/p&gt;
+&lt;p&gt;如果此时字数刚好接近上限，而用户继续输入拼音：&lt;/p&gt;
+&lt;ol&gt;
+&lt;li&gt;&lt;code&gt;textView.text&lt;/code&gt; 会包含正在输入的英文字母（高亮状态）。&lt;/li&gt;
+&lt;li&gt;当长度超过 &lt;code&gt;kMaxLength&lt;/code&gt; 时，执行 &lt;code&gt;substringToIndex:&lt;/code&gt; 强行截断，会把输入法的高亮标记范围破坏。&lt;/li&gt;
+&lt;li&gt;这会导致输入法的高亮拼音状态丢失，打字中断，甚至在一些极端情况下引起系统输入法或 App 直接崩溃。&lt;/li&gt;
+&lt;/ol&gt;
+&lt;hr&gt;
+&lt;h3 id=&#34;-完美的解决方案规避-markedtext-状态&#34;&gt;✅ 完美的解决方案：规避 MarkedText 状态&lt;/h3&gt;
+&lt;p&gt;正确的姿势是：&lt;strong&gt;在检查和截断字数前，先判断当前是否有正在输入的高亮拼音（markedTextRange）&lt;/strong&gt;。如果存在高亮拼音，则不执行截断，直到用户选中汉字、高亮消失后，再进行判断。&lt;/p&gt;</description>
     </item>
     <item>
       <title>命令行打包ipa</title>
       <link>https://atomicink.github.io/posts/ming-ling-xing-da-bao-ipa/</link>
       <pubDate>Sat, 31 Oct 2015 00:00:00 +0800</pubDate>
       <guid>https://atomicink.github.io/posts/ming-ling-xing-da-bao-ipa/</guid>
-      <description>&lt;p&gt;入职新公司，公司的自动打包环境最近出问题了，只好手动打包，命令如下：&lt;/p&gt;
-&lt;pre tabindex=&#34;0&#34;&gt;&lt;code&gt;xcodebuild -scheme scheme名 -sdk iphoneos -configuration AppStoreDistribution archive -archivePath $PWD/build/app名.xcarchive
-xcodebuild -exportArchive -archivePath $PWD/build/app名.xcarchive -exportPath $PWD/build -exportProvisioningProfile &amp;#34;Provisioning名&amp;#34;
-&lt;/code&gt;&lt;/pre&gt;&lt;p&gt;注意：以前流行的xcrun PackageApplication现在是无法使用的。&lt;/p&gt;</description>
+      <description>&lt;p&gt;入职新公司，公司的自动打包环境最近出问题了，只好手动打包，原命令如下：&lt;/p&gt;
+&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; style=&#34;color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;&#34;&gt;&lt;code class=&#34;language-bash&#34; data-lang=&#34;bash&#34;&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;&lt;span style=&#34;color:#75715e&#34;&gt;# 1. 编译并生成 xcarchive&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;xcodebuild -scheme &amp;lt;scheme名&amp;gt; -sdk iphoneos -configuration AppStoreDistribution archive -archivePath $PWD/build/&amp;lt;app名&amp;gt;.xcarchive
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;&lt;span style=&#34;color:#75715e&#34;&gt;# 2. 导出 ipa（已过期）&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;xcodebuild -exportArchive -archivePath $PWD/build/&amp;lt;app名&amp;gt;.xcarchive -exportPath $PWD/build -exportProvisioningProfile &lt;span style=&#34;color:#e6db74&#34;&gt;&amp;#34;Provisioning名&amp;#34;&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;&lt;blockquote&gt;
+&lt;p&gt;&lt;strong&gt;注意：&lt;/strong&gt; 以前流行的 &lt;code&gt;xcrun PackageApplication&lt;/code&gt; 现在已彻底无法使用。&lt;/p&gt;
+&lt;/blockquote&gt;
+&lt;hr&gt;
+&lt;h3 id=&#34;-现代-xcode-xcode-9-的更新补充&#34;&gt;⚠️ 现代 Xcode (Xcode 9+) 的更新补充&lt;/h3&gt;
+&lt;p&gt;上述第二步中使用 &lt;code&gt;-exportProvisioningProfile&lt;/code&gt; 参数导出的方式在较新版本的 Xcode 中已被正式废弃。直接运行会报错：
+&lt;code&gt;error: -exportArchive: -exportProvisioningProfile is incompatible with -exportOptionsPlist.&lt;/code&gt;&lt;/p&gt;
+&lt;p&gt;现代的 &lt;code&gt;xcodebuild&lt;/code&gt; 导出命令要求必须通过 &lt;code&gt;-exportOptionsPlist&lt;/code&gt; 传入一个配置 &lt;code&gt;ExportOptions.plist&lt;/code&gt; 文件。&lt;/p&gt;
+&lt;h4 id=&#34;现代命令行打包流程&#34;&gt;现代命令行打包流程：&lt;/h4&gt;
+&lt;p&gt;&lt;strong&gt;第一步：生成 xcarchive 归档文件&lt;/strong&gt;&lt;/p&gt;
+&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; style=&#34;color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;&#34;&gt;&lt;code class=&#34;language-bash&#34; data-lang=&#34;bash&#34;&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;xcodebuild archive &lt;span style=&#34;color:#ae81ff&#34;&gt;\
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;  -workspace YourProject.xcworkspace &lt;span style=&#34;color:#ae81ff&#34;&gt;\
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;  -scheme YourScheme &lt;span style=&#34;color:#ae81ff&#34;&gt;\
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;  -configuration Release &lt;span style=&#34;color:#ae81ff&#34;&gt;\
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;  -archivePath ./build/YourApp.xcarchive
+&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;&lt;p&gt;&lt;em&gt;(如果项目使用的是 Project 而非 Workspace，可将 &lt;code&gt;-workspace&lt;/code&gt; 替换为 &lt;code&gt;-project&lt;/code&gt;)&lt;/em&gt;&lt;/p&gt;</description>
     </item>
     <item>
       <title>NSOrderedSet的崩溃问题</title>

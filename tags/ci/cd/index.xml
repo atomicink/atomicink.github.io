@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+  <channel>
+    <title>CI/CD on NonAtomicInk</title>
+    <link>https://atomicink.github.io/tags/ci/cd/</link>
+    <description>Recent content in CI/CD on NonAtomicInk</description>
+    <image>
+      <title>NonAtomicInk</title>
+      <url>https://atomicink.github.io/images/avatar.png</url>
+      <link>https://atomicink.github.io/images/avatar.png</link>
+    </image>
+    <generator>Hugo -- 0.163.3</generator>
+    <language>zh-cn</language>
+    <lastBuildDate>Sat, 31 Oct 2015 00:00:00 +0800</lastBuildDate>
+    <atom:link href="https://atomicink.github.io/tags/ci/cd/index.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>命令行打包ipa</title>
+      <link>https://atomicink.github.io/posts/ming-ling-xing-da-bao-ipa/</link>
+      <pubDate>Sat, 31 Oct 2015 00:00:00 +0800</pubDate>
+      <guid>https://atomicink.github.io/posts/ming-ling-xing-da-bao-ipa/</guid>
+      <description>&lt;p&gt;入职新公司，公司的自动打包环境最近出问题了，只好手动打包，原命令如下：&lt;/p&gt;
+&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; style=&#34;color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;&#34;&gt;&lt;code class=&#34;language-bash&#34; data-lang=&#34;bash&#34;&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;&lt;span style=&#34;color:#75715e&#34;&gt;# 1. 编译并生成 xcarchive&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;xcodebuild -scheme &amp;lt;scheme名&amp;gt; -sdk iphoneos -configuration AppStoreDistribution archive -archivePath $PWD/build/&amp;lt;app名&amp;gt;.xcarchive
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;&lt;span style=&#34;color:#75715e&#34;&gt;# 2. 导出 ipa（已过期）&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;xcodebuild -exportArchive -archivePath $PWD/build/&amp;lt;app名&amp;gt;.xcarchive -exportPath $PWD/build -exportProvisioningProfile &lt;span style=&#34;color:#e6db74&#34;&gt;&amp;#34;Provisioning名&amp;#34;&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;&lt;blockquote&gt;
+&lt;p&gt;&lt;strong&gt;注意：&lt;/strong&gt; 以前流行的 &lt;code&gt;xcrun PackageApplication&lt;/code&gt; 现在已彻底无法使用。&lt;/p&gt;
+&lt;/blockquote&gt;
+&lt;hr&gt;
+&lt;h3 id=&#34;-现代-xcode-xcode-9-的更新补充&#34;&gt;⚠️ 现代 Xcode (Xcode 9+) 的更新补充&lt;/h3&gt;
+&lt;p&gt;上述第二步中使用 &lt;code&gt;-exportProvisioningProfile&lt;/code&gt; 参数导出的方式在较新版本的 Xcode 中已被正式废弃。直接运行会报错：
+&lt;code&gt;error: -exportArchive: -exportProvisioningProfile is incompatible with -exportOptionsPlist.&lt;/code&gt;&lt;/p&gt;
+&lt;p&gt;现代的 &lt;code&gt;xcodebuild&lt;/code&gt; 导出命令要求必须通过 &lt;code&gt;-exportOptionsPlist&lt;/code&gt; 传入一个配置 &lt;code&gt;ExportOptions.plist&lt;/code&gt; 文件。&lt;/p&gt;
+&lt;h4 id=&#34;现代命令行打包流程&#34;&gt;现代命令行打包流程：&lt;/h4&gt;
+&lt;p&gt;&lt;strong&gt;第一步：生成 xcarchive 归档文件&lt;/strong&gt;&lt;/p&gt;
+&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; style=&#34;color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;&#34;&gt;&lt;code class=&#34;language-bash&#34; data-lang=&#34;bash&#34;&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;xcodebuild archive &lt;span style=&#34;color:#ae81ff&#34;&gt;\
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;  -workspace YourProject.xcworkspace &lt;span style=&#34;color:#ae81ff&#34;&gt;\
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;  -scheme YourScheme &lt;span style=&#34;color:#ae81ff&#34;&gt;\
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;  -configuration Release &lt;span style=&#34;color:#ae81ff&#34;&gt;\
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;  -archivePath ./build/YourApp.xcarchive
+&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;&lt;p&gt;&lt;em&gt;(如果项目使用的是 Project 而非 Workspace，可将 &lt;code&gt;-workspace&lt;/code&gt; 替换为 &lt;code&gt;-project&lt;/code&gt;)&lt;/em&gt;&lt;/p&gt;</description>
+    </item>
+  </channel>
+</rss>

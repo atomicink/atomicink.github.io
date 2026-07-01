@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+  <channel>
+    <title>开发调试 on NonAtomicInk</title>
+    <link>https://atomicink.github.io/tags/%E5%BC%80%E5%8F%91%E8%B0%83%E8%AF%95/</link>
+    <description>Recent content in 开发调试 on NonAtomicInk</description>
+    <image>
+      <title>NonAtomicInk</title>
+      <url>https://atomicink.github.io/images/avatar.png</url>
+      <link>https://atomicink.github.io/images/avatar.png</link>
+    </image>
+    <generator>Hugo -- 0.163.3</generator>
+    <language>zh-cn</language>
+    <lastBuildDate>Tue, 04 Jun 2024 16:37:02 +0800</lastBuildDate>
+    <atom:link href="https://atomicink.github.io/tags/%E5%BC%80%E5%8F%91%E8%B0%83%E8%AF%95/index.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>ijkplayer iOS设置代理</title>
+      <link>https://atomicink.github.io/posts/ijkplayer-ios-she-zhi-dai-li/</link>
+      <pubDate>Tue, 04 Jun 2024 16:37:02 +0800</pubDate>
+      <guid>https://atomicink.github.io/posts/ijkplayer-ios-she-zhi-dai-li/</guid>
+      <description>&lt;p&gt;在使用 &lt;code&gt;ijkplayer&lt;/code&gt; 进行 iOS 端视频播放器开发时，我们有时会遇到需要通过代理服务器加载视频流的场景。例如：&lt;/p&gt;
+&lt;ol&gt;
+&lt;li&gt;&lt;strong&gt;开发调试与抓包&lt;/strong&gt;：使用 Charles 或 Fiddler 等抓包工具拦截并分析视频流的请求与响应。&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;网络限制与加速&lt;/strong&gt;：在受限的网络环境下，必须通过特定的代理服务器才能访问视频源。&lt;/li&gt;
+&lt;/ol&gt;
+&lt;p&gt;在 &lt;code&gt;ijkplayer&lt;/code&gt; 中，我们可以通过配置 &lt;code&gt;IJKFFOptions&lt;/code&gt; 来轻松实现代理的设置。&lt;/p&gt;
+&lt;h3 id=&#34;配置方法&#34;&gt;配置方法&lt;/h3&gt;
+&lt;p&gt;在初始化 &lt;code&gt;IJKFFMoviePlayerController&lt;/code&gt; 之前，通过 &lt;code&gt;IJKFFOptions&lt;/code&gt; 设置 &lt;code&gt;format&lt;/code&gt; 选项中的 &lt;code&gt;http_proxy&lt;/code&gt; 键值：&lt;/p&gt;
+&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; style=&#34;color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;&#34;&gt;&lt;code class=&#34;language-objc&#34; data-lang=&#34;objc&#34;&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;&lt;span style=&#34;color:#75715e&#34;&gt;// 1. 创建默认性配置对象
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;IJKFFOptions &lt;span style=&#34;color:#f92672&#34;&gt;*&lt;/span&gt;options &lt;span style=&#34;color:#f92672&#34;&gt;=&lt;/span&gt; [IJKFFOptions optionsByDefault];
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;&lt;span style=&#34;color:#75715e&#34;&gt;// 2. 设置 HTTP 代理地址
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;&lt;span style=&#34;color:#75715e&#34;&gt;// 格式通常为 @&amp;#34;http://IP:PORT&amp;#34; 或 @&amp;#34;http://username:password@IP:PORT&amp;#34;
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;[options setFormatOptionValue:&lt;span style=&#34;color:#e6db74&#34;&gt;@&amp;#34;http://127.0.0.1:8080&amp;#34;&lt;/span&gt; forKey:&lt;span style=&#34;color:#e6db74&#34;&gt;@&amp;#34;http_proxy&amp;#34;&lt;/span&gt;];
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;&lt;span style=&#34;color:#75715e&#34;&gt;// 3. 使用配置好的 options 初始化播放器
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;self.player &lt;span style=&#34;color:#f92672&#34;&gt;=&lt;/span&gt; [[IJKFFMoviePlayerController alloc] initWithContentURL:videoURL withOptions:options];
+&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;&lt;h3 id=&#34;注意事项&#34;&gt;注意事项&lt;/h3&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;本地调试 (Loopback Address)&lt;/strong&gt;：如果在模拟器上调试并使用本地抓包工具，可以使用 &lt;code&gt;http://127.0.0.1:端口号&lt;/code&gt;。&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;真机调试 (LAN IP)&lt;/strong&gt;：如果是真机调试，&lt;code&gt;127.0.0.1&lt;/code&gt; 会指向手机自身，导致代理失效。此时应将代理地址设为电脑在局域网中的真实 IP 地址（例如 &lt;code&gt;http://192.168.1.100:8888&lt;/code&gt;），并确保手机和电脑处于同一 Wi-Fi 网络下。&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;HTTPS 支持&lt;/strong&gt;：如果视频源是 HTTPS 协议，请确认你的代理工具已配置好相应的 SSL 证书信任。&lt;/li&gt;
+&lt;/ul&gt;</description>
+    </item>
+  </channel>
+</rss>

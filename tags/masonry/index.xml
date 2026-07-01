@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+  <channel>
+    <title>Masonry on NonAtomicInk</title>
+    <link>https://atomicink.github.io/tags/masonry/</link>
+    <description>Recent content in Masonry on NonAtomicInk</description>
+    <image>
+      <title>NonAtomicInk</title>
+      <url>https://atomicink.github.io/images/avatar.png</url>
+      <link>https://atomicink.github.io/images/avatar.png</link>
+    </image>
+    <generator>Hugo -- 0.163.3</generator>
+    <language>zh-cn</language>
+    <lastBuildDate>Tue, 29 Apr 2025 15:50:05 +0800</lastBuildDate>
+    <atom:link href="https://atomicink.github.io/tags/masonry/index.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>YYWebImage 在 Masonry 宽度不符预期的问题</title>
+      <link>https://atomicink.github.io/posts/yywebimage-zai-masonry-kuan-du-bu-fu-yu-qi-de-wen-ti/</link>
+      <pubDate>Tue, 29 Apr 2025 15:50:05 +0800</pubDate>
+      <guid>https://atomicink.github.io/posts/yywebimage-zai-masonry-kuan-du-bu-fu-yu-qi-de-wen-ti/</guid>
+      <description>&lt;h3 id=&#34;问题场景&#34;&gt;问题场景&lt;/h3&gt;
+&lt;p&gt;假设我们有如下布局代码，目标是在一个容器 &lt;code&gt;logoTitleContainer&lt;/code&gt; 内居中显示一个 Logo 图片 &lt;code&gt;_appLogoImageView&lt;/code&gt;，并指定其高度为 20 points：&lt;/p&gt;
+&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; style=&#34;color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;&#34;&gt;&lt;code class=&#34;language-objectivec&#34; data-lang=&#34;objectivec&#34;&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;UIView &lt;span style=&#34;color:#f92672&#34;&gt;*&lt;/span&gt;logoTitleContainer &lt;span style=&#34;color:#f92672&#34;&gt;=&lt;/span&gt; [[UIView alloc] init];
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;logoTitleContainer.backgroundColor &lt;span style=&#34;color:#f92672&#34;&gt;=&lt;/span&gt; [UIColor clearColor];
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;[_containerView addSubview:logoTitleContainer];
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;[logoTitleContainer mas_makeConstraints:&lt;span style=&#34;color:#f92672&#34;&gt;^&lt;/span&gt;(MASConstraintMaker &lt;span style=&#34;color:#f92672&#34;&gt;*&lt;/span&gt;make) {
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;    make.centerX.equalTo(_containerView);
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;    make.top.mas_offset(&lt;span style=&#34;color:#ae81ff&#34;&gt;40&lt;/span&gt;);
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;    make.height.mas_equalTo(&lt;span style=&#34;color:#ae81ff&#34;&gt;20&lt;/span&gt;);
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;    make.width.mas_equalTo(&lt;span style=&#34;color:#ae81ff&#34;&gt;192&lt;/span&gt;);
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;}];
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;&lt;span style=&#34;color:#75715e&#34;&gt;// Logo ImageView
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;_appLogoImageView &lt;span style=&#34;color:#f92672&#34;&gt;=&lt;/span&gt; [[UIImageView alloc] init];
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;_appLogoImageView.contentMode &lt;span style=&#34;color:#f92672&#34;&gt;=&lt;/span&gt; UIViewContentModeScaleAspectFit;
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;[logoTitleContainer addSubview:_appLogoImageView];
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;[_appLogoImageView mas_makeConstraints:&lt;span style=&#34;color:#f92672&#34;&gt;^&lt;/span&gt;(MASConstraintMaker &lt;span style=&#34;color:#f92672&#34;&gt;*&lt;/span&gt;make) {
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;    make.height.mas_equalTo(&lt;span style=&#34;color:#ae81ff&#34;&gt;20&lt;/span&gt;);
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;    make.centerY.equalTo(logoTitleContainer);
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;    make.centerX.equalTo(logoTitleContainer);
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;    make.width.lessThanOrEqualTo(logoTitleContainer);
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;}];
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;&lt;span style=&#34;color:#75715e&#34;&gt;// 加载网络图片 (原始尺寸 210x44 像素)
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;NSURL &lt;span style=&#34;color:#f92672&#34;&gt;*&lt;/span&gt;imageUrl &lt;span style=&#34;color:#f92672&#34;&gt;=&lt;/span&gt; [NSURL URLWithString:&lt;span style=&#34;color:#e6db74&#34;&gt;@&amp;#34;YOUR_IMAGE_URL_HERE&amp;#34;&lt;/span&gt;];
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;[_appLogoImageView yy_setImageWithURL:imageUrl placeholder:nil];
+&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;&lt;p&gt;&lt;strong&gt;预期效果：&lt;/strong&gt; &lt;code&gt;_appLogoImageView&lt;/code&gt; 的高度被固定为 20 points，&lt;code&gt;ScaleAspectFit&lt;/code&gt; 模式会根据图片原始宽高比（210/44 ≈ 4.77）计算出适应此高度的宽度（20 * 4.77 ≈ 95.4 points），图片应该以此尺寸显示在容器中心。&lt;/p&gt;</description>
+    </item>
+  </channel>
+</rss>
