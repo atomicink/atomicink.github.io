@@ -1,146 +1,107 @@
 ---
 date: '2025-04-02T16:45:42+08:00'
-draft: false
-title: 'Protocol 实践思维养成'
+title: iOS 架构设计：面向接口 (Protocol) 的开发思维养成
 tags:
 - iOS
+- Objective-C
+- 架构设计
+- 设计模式
 ---
-很多开发者（包括经验丰富的）都会遇到类似情况：明明知道某个技术概念（比如 Protocol），但在实际编码时却想不起来用。这其实是一个非常普遍的学习阶段现象。
 
-### **一、为什么知道 Protocol 却想不起用？**
+在 iOS 开发中，许多开发者都会遇到一种奇怪的现象：明明熟悉 `Protocol`（协议）的语法，甚至能熟练背诵“代理模式”，但在实际编写业务代码时，第一反应往往是写出一堆 `if-else` 或 `isKindOfClass:`，很难自发地想到用 `Protocol` 来进行抽象解耦。
 
-### 1. **知识与应用存在断层**
+这种“知道却想不起来用”的现象，本质上是**具体实现思维**与**面向接口设计思维**之间的断层。本文将分析这其中的思维误区，并探讨如何建立起自然的 `Protocol` 行为抽象直觉。
 
-- **知道 ≠ 会用**：学习技术概念时，我们往往停留在"知道它是什么"，但缺乏"什么时候用它"的直觉。
-- **示例**：就像知道螺丝刀的存在，但看到松动的螺丝时，第一反应可能是用手去拧，而不是找螺丝刀。
+---
 
-### 2. **惯性思维主导**
+## 1. 为什么我们想不起使用 Protocol？
 
-- **习惯性用 `if-else`**：面对具体问题时，大脑会优先调用最熟悉的解决方案（比如条件分支），而不是评估所有可能性。
-- **思维路径**：*"我需要判断不同类 → 用 `isKindOfClass:` → 写一堆 `if-else`"*而不是：*"这些类有共同行为 → 应该抽象成协议"*。
+### 1.1 惯性思维与过度关注细节
+在面临紧急的业务迭代时，大脑倾向于调用最直接、最不需要额外设计的调用链。例如：
+*   **直觉思维**：“我需要在这个方法里判断不同的控制器类型，然后执行对应的分享次数增加。” -> “用 `isKindOfClass:` 判断类型吧，直接写 `if-else` 最快。”
+*   这种路径虽然简单，却忽略了对共同行为的抽象，属于典型的**面向实现编程**。
 
-### 3. **缺乏设计模式的敏感度**
+### 1.2 缺乏对设计原则的敏感度
+`Protocol` 的本质是**行为约定**。如果不理解设计模式中的解耦价值，就会把 `Protocol` 矮化为“仅仅是声明方法的列表”，在需要跨模块通信、消除组件耦合时，自然无法主动想到利用它作为架构设计的工具。
 
-- Protocol 的本质是**抽象行为约定**，但初学者往往更关注具体实现细节（比如如何写方法），而忽略抽象设计。
+---
 
-### 4. **对 Protocol 的理解不够深刻**
+## 2. 如何培养「用 Protocol」的抽象直觉？
 
-- 可能你目前对 Protocol 的认知停留在：
-    - "它是声明方法的列表"（表面）
-    - 而不是："它是解耦和扩展架构的工具"（本质）。
+要将 `Protocol` 融入日常编码的肌肉记忆中，可以强制自己建立以下几个“条件反射”：
 
-### **二、如何培养「用 Protocol」的思维？**
+### 2.1 警惕 `isKindOfClass:` 和 `respondsToSelector:`
+如果在业务代码中，频繁出现针对不同类的类型判断或选择器响应探测，这就说明代码已经存在了高耦合的隐患。
 
-### 1. **建立「行为抽象」的条件反射**
-
-- **遇到以下场景时，强制自己思考 Protocol**：
-    1. 多个类有相同的方法名（比如你的 `incrementShareCount`）。
-    2. 需要判断对象是否能响应某个方法（`respondsToSelector:`）。
-    3. 代码中出现 `if ([obj isKindOfClass:[XXX class]])`。
-    4. 需要跨模块通信（如 Delegate 模式）。
-- **口诀**：*"重复方法？抽象它！类型判断？协议化！跨类调用？定义协议！"*
-
-### 2. **从模仿优秀代码开始**
-
-- **研究 Apple 官方代码**：iOS SDK 中大量使用 Protocol（如 `UITableViewDataSource`, `NSCopying`）。思考为什么这些场景要用 Protocol。
-- **示例**：
-    
-    ```objectivec
-    // 为什么 UITableView 不直接提供数据，而是通过 DataSource 协议？
-    // 答案：解耦！UITableView 不需要知道数据来源是数组、CoreData 还是网络。
-    ```
-    
-### 3. **重构练习：将现有代码改为 Protocol 实现**
-
-- **具体步骤**：
-    1. 找到一段用 `if-else` 或 `isKindOfClass:` 的代码。
-    2. 思考：这些分支是否在处理同一类行为？
-    3. 如果是，提取一个 Protocol，让相关类遵守它。
-    4. 用 `conformsToProtocol:` 替换类型判断。
-- **你的案例重构**：
-    
-    ```objectivec
-    // Before: 用 isKindOfClass: 判断
-    if ([self isKindOfClass:[NewsDetailViewController class]]) { ... }
-    
-    // After: 用 Protocol 判断
-    if ([self conformsToProtocol:@protocol(ShareCountIncrementable)]) { ... }
-    ```
-    
-### 4. **学习设计原则**
-
-- **SOLID 原则**（尤其是以下两条）：
-    - **开闭原则（OCP）**：代码应对扩展开放，对修改关闭。*你的 `shareNewsMenuHelper:` 方法不应该因为新增支持类而被修改。*
-    - **依赖倒置原则（DIP）**：依赖抽象（Protocol），而不是具体实现（`NewsDetailViewController`）。
-- **Protocol 如何满足 SOLID**：通过定义 `ShareCountIncrementable`，未来新增支持类时只需遵守协议，无需修改 `shareNewsMenuHelper:`。
-
-### 5. **可视化思考工具**
-
-- **画类图**：用纸笔或工具（如 PlantUML）画出类之间的关系。如果多个类指向同一行为，就该用 Protocol。
-    
-    ```
-    [NewsDetailViewController] ..|> [ShareCountIncrementable]
-    [DouYinViewController] ..|> [ShareCountIncrementable]
-    [ShortDramaViewController] ..|> [ShareCountIncrementable]
-    ```
-    
-### 6. **代码审查时主动提问**
-
-- 每次提交代码前问自己：
-    - "这里是否有重复行为可以抽象？"
-    - "是否可以用 Protocol 替代类型判断？"
-    - "如果未来新增类似功能，是否需要修改现有代码？"
-
-### **三、Protocol 思维的进阶技巧**
-
-### 1. **区分「是什么」和「能做什么」**
-
-- **Bad**: 判断对象"是什么"（`isKindOfClass:`）。*"你是 `NewsDetailViewController` 吗？"*
-- **Good**: 判断对象"能做什么"（`conformsToProtocol:`）。*"你能增加分享计数吗？"*
-
-### 2. **结合多态使用**
-
-- Protocol 的真正威力在于**多态**。例如：
-    
-    ```objectivec
-    NSArray<id<ShareCountIncrementable>> *allShareCounters = @[vc1, vc2, vc3];
-    for (id<ShareCountIncrementable> counter in allShareCounters) {
-        [counter incrementShareCount]; // 无需关心具体类
+*   **重构前（面向具体类）**：
+    ```objc
+    // Helper 内部需要引入具体控制器的头文件，违反了开闭原则（OCP）
+    if ([viewController isKindOfClass:[NewsDetailViewController class]]) {
+        [(NewsDetailViewController *)viewController incrementShareCount];
+    } else if ([viewController isKindOfClass:[DramaPlayerViewController class]]) {
+        [(DramaPlayerViewController *)viewController incrementShareCount];
     }
     ```
-    
-### 3. **替代继承的利器**
 
-- 如果多个类的共同行为无法通过继承抽象（比如它们已经是不同子类），就用 Protocol。
-
-### 4. **Protocol + Default Implementation**
-
-- 通过 Category 为 Protocol 提供默认实现（类似 Swift 的 Protocol Extension）：
-    
-    ```objectivec
-    // ShareCountIncrementable+Default.m
-    @implementation NSObject (ShareCountIncrementableDefault)
-    
-    - (void)incrementShareCount {
-        NSLog(@"Default: Share count incremented for %@", self);
-    }
-    
+*   **重构后（面向协议）**：
+    定义一个表达“可增加分享计数行为”的协议：
+    ```objc
+    @protocol ShareCountIncrementable <NSObject>
+    - (void)incrementShareCount;
     @end
     ```
-    
-    这样即使某些类未实现方法，也不会崩溃。
+    让所有需要该功能的控制器都遵守该协议，Helper 的代码即可瞬间简化为一行，并且未来新增类型时 Helper 完全不需要改动：
+    ```objc
+    if ([viewController conformsToProtocol:@protocol(ShareCountIncrementable)]) {
+        [(id<ShareCountIncrementable>)viewController incrementShareCount];
+    }
+    ```
 
-### **四、实战训练题目**
+### 2.2 遵循 SOLID 中的依赖倒置原则 (DIP)
+*   **原则**：高层模块不应该依赖低层模块，二者都应该依赖其抽象；抽象不应该依赖细节，细节应该依赖抽象。
+*   每次在定义方法参数时，如果发现参数是具体的类（例如 `- (void)shareMenuHelper:(NewsDetailViewController *)vc`），应反思：**我真的需要了解这个控制器的全部细节吗？还是我其实只需要它提供某一项服务？** 
+*   如果只是需要某项服务，应将参数类型改为 `id<SomeProtocol>`。
 
-1. **场景**：你发现代码中有多处 `if ([obj respondsToSelector:@selector(showError)])`。**任务**：用 Protocol 重构。
-2. **场景**：`NetworkManager` 需要将数据分别传递给 `HomeVC`、`ProfileVC`，但它们接收数据的方法名不同（`updateHomeData:` vs `reloadProfile:`）。**任务**：设计一个 `DataReceivable` 协议统一接口。
+### 2.3 区分「是什么」与「能做什么」
+在面向对象设计中，继承（Inheritance）用于描述对象**“是什么”**（Is-A），而协议/接口（Interface/Protocol）用于描述对象**“能做什么”**（Can-Do）。
+*   两个完全不相关的类（比如一个 `UIViewController` 和一个自定义的 `UIView`），如果它们都能播放视频，它们不应该强行继承自同一个基类，而应该共同遵守 `VideoPlayable` 协议。
 
-### **总结**
+---
 
-培养 Protocol 思维的关键是：
+## 3. Protocol 进阶实践技巧
 
-1. **建立行为抽象的敏感度**（看到重复方法或类型判断就想到 Protocol）。
-2. **从具体案例中提炼模式**（多分析 Apple 的代码和自己的代码）。
-3. **通过重构巩固习惯**（定期回顾旧代码，思考如何用 Protocol 改进）。
+### 3.1 结合 Objective-C 多态进行容器管理
+利用泛型协议容器，可以极大地精简批量操作代码：
+```objc
+// 统一管理所有可以刷新的组件，无需关心它们的具体类型
+NSArray<id<Refreshable>> *refreshables = @[self.headerView, self.listView, self.footerView];
+for (id<Refreshable> item in refreshables) {
+    [item triggerRefresh];
+}
+```
 
-坚持几周后，你会发现 Protocol 就像呼吸一样自然！ 🚀
+### 3.2 模拟默认实现 (Default Implementation)
+在 Objective-C 中，虽然没有 Swift 那么强大的协议扩展（Protocol Extension），但我们可以利用 `Category` 为 `NSObject` 或基础类提供协议的默认实现，以防止未实现时发生崩溃：
+
+```objc
+// NSObject+ShareCountDefault.m
+@implementation NSObject (ShareCountDefault)
+
+- (void)incrementShareCount {
+    // 默认行为：仅输出日志或执行基类兜底逻辑
+    NSLog(@"[Default] incrementShareCount invoked on %@", NSStringFromClass([self class]));
+}
+
+@end
+```
+
+这样，即使某些遵守了协议的类由于疏漏没有手动实现该方法，也不会引发 `unrecognized selector` 崩溃。
+
+---
+
+## 总结
+
+培养面向接口的设计思维并非一蹴而就。记住以下口诀：
+> **“类型判断协议化，重复方法抽象化，跨模块调用依赖于接口。”**
+
+在下一次写下 `isKindOfClass:` 之前，不妨暂停三秒钟，尝试为这些目标类提取一个统一的行为 `Protocol`。坚持这种练习，代码的扩展性与可维护性将会得到显著的提升。

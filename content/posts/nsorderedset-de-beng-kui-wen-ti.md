@@ -3,6 +3,9 @@ date: '2015-03-13T00:00:00+08:00'
 title: NSOrderedSet的崩溃问题
 tags:
 - iOS
+- Objective-C
+- CoreData
+- 安全防护
 ---
 最近把项目里CoreDataModel的一个一对多的关系改为有序的，对象的class因此从NSSet变为NSOrderedSet。
 

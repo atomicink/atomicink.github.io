@@ -2,7 +2,9 @@
 date: '2013-06-15T00:00:00+08:00'
 title: Windows下编译WPA Supplicant
 tags:
-- 杂记
+- Windows
+- 编译构建
+- 网络安全
 ---
 # 下载WinPcap
 下载`WpdPack_4_0_2.zip`，解压到`C:\dev\WpdPack`。
