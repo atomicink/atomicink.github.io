@@ -1,11 +1,9 @@
 ---
 date: '2015-10-31T00:00:00+08:00'
-title: 命令行打包ipa
+title: '使用 xcodebuild 命令行打包 IPA'
 tags:
 - iOS
-- xcodebuild
-- 自动化打包
-- CI/CD
+- 工程效率
 ---
 
 入职新公司，公司的自动打包环境最近出问题了，只好手动打包，原命令如下：
@@ -22,14 +20,17 @@ xcodebuild -exportArchive -archivePath $PWD/build/<app名>.xcarchive -exportPath
 
 ---
 
-### ⚠️ 现代 Xcode (Xcode 9+) 的更新补充
+## 现代 Xcode（Xcode 9+）的更新补充
 
-上述第二步中使用 `-exportProvisioningProfile` 参数导出的方式在较新版本的 Xcode 中已被正式废弃。直接运行会报错：
-`error: -exportArchive: -exportProvisioningProfile is incompatible with -exportOptionsPlist.`
+上述第二步中使用 `-exportProvisioningProfile` 参数导出的方式在较新版本的 Xcode 中已被废弃，直接运行会报错：
 
-现代的 `xcodebuild` 导出命令要求必须通过 `-exportOptionsPlist` 传入一个配置 `ExportOptions.plist` 文件。
+```text
+error: -exportArchive: -exportProvisioningProfile is incompatible with -exportOptionsPlist.
+```
 
-#### 现代命令行打包流程：
+新版 `xcodebuild` 要求通过 `-exportOptionsPlist` 传入一个 `ExportOptions.plist` 配置文件。
+
+### 打包流程
 
 **第一步：生成 xcarchive 归档文件**
 ```bash
@@ -53,7 +54,7 @@ xcodebuild archive \
     <string>app-store</string> <!-- 可选值: app-store, ad-hoc, enterprise, development -->
     <key>teamID</key>
     <string>YOUR_TEAM_ID</string>
-    <key>compileBitcode</key>
+    <key>compileBitcode</key> <!-- Xcode 14+ 已废弃 Bitcode，新版可直接省略此项 -->
     <false/>
     <key>signingStyle</key>
     <string>manual</string> <!-- manual 手动签名, automatic 自动签名 -->
@@ -63,16 +64,13 @@ xcodebuild archive \
         <string>Your_AppStore_Provisioning_Profile_Name</string>
     </dict>
 </dict>
-</dict>
 </plist>
 ```
 
-**第三步：使用 -exportOptionsPlist 导出 ipa**
+**第三步：使用 `-exportOptionsPlist` 导出 ipa**
 ```bash
 xcodebuild -exportArchive \
   -archivePath ./build/YourApp.xcarchive \
   -exportPath ./build/ipa_output \
   -exportOptionsPlist ./ExportOptions.plist
 ```
-
-通过这种方式，打包脚本能够更加灵活、统一地管理不同渠道（App Store, Ad-Hoc 等）的证书配置和编译选项。

@@ -1,8 +1,8 @@
 locale: "zh-cn"
+defaultContentLanguage: "zh-cn"
 title: "NonAtomicInk"
-theme: "PaperMod"
+theme: "typo"
 
-# 更多配置选项，这些是PaperMod常用的一些
 enableRobotsTXT: true
 buildDrafts: false
 buildFuture: false
@@ -10,80 +10,71 @@ buildExpired: false
 
 minify:
   disableXML: true
-  # disableHTML: true # 如果使用一些JS或CSS框架，可能需要禁用HTML压缩
 
 outputs:
   home:
     - HTML
     - RSS
 
+taxonomies:
+  tag: "tags"
+
 params:
-  env: "production" # 决定一些行为，比如是否显示草稿
-  description: "这是一个个人技术博客，分享编程、学习和生活中的思考与笔记。" # 更具体、吸引人的描述
-  images: ["/images/avatar.png"] # 确保路径正确，图片放在 static/images/ 下
+  description: "这是一个个人技术博客，分享编程、学习和生活中的思考与笔记。"
   author: "atomicink"
 
-  defaultTheme: "auto" # "dark" or "light" or "auto"
-  disableThemeToggle: false
-  ShowShareButtons: true
-  ShowReadingTime: true
-  ShowPostNavLinks: true
-  ShowBreadCrumbs: true
-  ShowCodeCopyButtons: true
-  ShowRssButtonInSectionHeaders: true
-  disableScrollToTop: false
-  disableInstantClick: false
-  disableHomeIcon: false
-  disableSearch: true
-  # comments: false # 如果你不需要评论系统，可以禁用
+  # Appearance
+  theme: "auto" # "auto" | "light" | "dark"
+  colorPalette: "base16-eighties" # 可选: default, eink, catpuccin, gruvebox, base16-ocean 等
+  hideHeader: false
 
-  # 社交链接（可选）
-  socialIcons:
-    - name: github
-      url: "https://github.com/atomicink" # 你的GitHub主页
-    - name: twitter
-      url: "https://twitter.com/atomicink" # 你的Twitter主页
-    # - name: wechat
-    #   url: "你的微信二维码图片链接"
+  # Homepage Intro
+  homeIntroTitle: ""
+  homeIntroContent: "一些开发笔记、踩坑记录与零散想法。"
 
-# 封面图片（可选）
-  homeInfoParams:
-   Title: "你好!"
-   Content: "这里是我的数字格纳库，主要分享个人笔记和思考。"
+  # Homepage Post List
+  homeCollectionTitle: "文章"
+  homeCollection: "posts"
+
+  # Lists
+  paginationSize: 100
+  listSummaries: false
+  listDateFormat: "2006-01-02"
+
+  # Reading & Page Defaults
+  readTime: true
+  showTags: true
+  hideBackToTop: false
+
+  # Breadcrumbs
+  breadcrumbs:
+    enabled: true
+    showCurrentPage: true
+    home: "首页"
+
+  # Social Icons
+  social:
+    - name: "github"
+      url: "https://github.com/atomicink"
+    - name: "twitter"
+      url: "https://twitter.com/atomicink"
+
+  # Header Menu
+  menu:
+    - name: "首页"
+      url: "/"
+    - name: "文章"
+      url: "/posts"
+    - name: "标签"
+      url: "/tags"
+    - name: "工具"
+      url: "/tools/"
+    - name: "关于"
+      url: "/about"
 
 markup:
   goldmark:
     renderer:
-      unsafe: true # 允许在Markdown中使用HTML
-
-# 更多高级配置，比如分类、标签的配置
-#taxonomies:
-#  category: categories
-#  tag: tags
-#   series: series
-
-# 页面生成路径
-# publishDir: "public" # 默认就是public，一般不需要修改
-
-# GitInfo: true # 开启Git信息，可以在文章中显示最后更新时间等
-
-# 菜单配置
-menu:
-  main:
-    - identifier: archives
-      name: 归档
-      url: /archives/
-      weight: 10
-    - identifier: tags
-      name: 标签
-      url: /tags/
-      weight: 20
-    - identifier: tools
-      name: 工具
-      url: /tools/
-      weight: 25
-    - identifier: about
-      name: 关于
-      url: /about/
-      weight: 30
-
+      unsafe: true
+  highlight:
+    noClasses: false

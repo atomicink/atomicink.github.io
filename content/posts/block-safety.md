@@ -1,22 +1,17 @@
 ---
 date: '2026-07-01T14:32:15+08:00'
 draft: false
-title: 'Objective-C Block 安全使用指南'
+title: 'Objective-C Block 调用与内存安全'
 tags:
 - iOS
 - Objective-C
-- 内存管理
-- 安全防护
+toc: true
 ---
-在 Objective-C 编程中，**调用未初始化或已被释放的 Block（即指针为 `nil` 的 Block）会导致应用程序直接崩溃**。这是一条至关重要的开发红线。
-
-本指南将深入探讨 Block 崩溃的底层原理、开发中的防错规范以及最佳实践。
-
----
+在 Objective-C 中，**调用未初始化或已释放的 Block（指针为 `nil`）会直接导致 App 崩溃**。下面整理底层崩溃原因、常见防错写法以及内存管理规范。
 
 ## 核心原则
 
-> **⚠️ 重要：** 在 Objective-C 中，任何 Block 在被调用前，必须且强制进行非空（`nil`）校验。
+> 任何 Block 在调用前，都必须先做非空（`nil`）校验。
 
 ---
 
@@ -68,7 +63,7 @@ if (handler) {
 ### 姿势二：多线程安全的本地局部拷贝（属性/成员变量推荐）
 如果 Block 是类的一个属性（例如 `self.completionBlock`），并且可能在多线程中被修改或在执行期间被其他线程置空：
 
-> **⚠️ 注意（多线程安全隐患）：** 仅使用 `if (self.completionBlock)` 进行校验是不安全的。在多线程环境下，可能在 `if` 校验通过后，其他线程立即执行了 `self.completionBlock = nil`，此时再调用依然会崩溃。
+> **多线程安全隐患：** 仅使用 `if (self.completionBlock)` 进行校验是不安全的。在多线程环境下，可能在 `if` 校验通过后，其他线程立即执行了 `self.completionBlock = nil`，此时再调用依然会崩溃。
 
 **推荐的线程安全写法：**
 ```objc
@@ -135,5 +130,5 @@ self.completionBlock = ^{
 
 - [ ] 只要有 Block 调用，前面是否加了 `if (handler)` 或 `if (block)` 判断？
 - [ ] 属性声明的 Block 是否使用的是 `copy` 修饰符？
-- [ ] 异步/延迟回调 of Block 内部是否使用了 `weakSelf` 弱引用，并加了 `strongSelf` 保护？
+- [ ] 异步/延迟回调的 Block 内部是否使用了 `weakSelf` 弱引用，并加了 `strongSelf` 保护？
 - [ ] 多线程并发调用类属性的 Block 时，是否将其先赋值给了局部变量（`localBlock = self.myBlock`）再做非空校验与调用？

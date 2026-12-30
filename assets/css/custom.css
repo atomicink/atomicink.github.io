@@ -1,0 +1,46 @@
+/* Chinese typography refinements for Typo */
+:root {
+  --font-body:
+    "Literata", Georgia, "Noto Serif SC", "Songti SC", "PingFang SC",
+    "Hiragino Sans GB", "Microsoft YaHei", ui-serif, serif;
+  --font-mono:
+    "Monaspace", "IBM Plex Mono", "JetBrains Mono", ui-monospace, monospace;
+  --p-line-height: 1.75em;
+}
+
+body {
+  font-size: 16px;
+}
+
+/* Tags cloud layout */
+.tag-cloud {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem 0.75rem;
+  margin-top: 1.5rem;
+}
+
+.tag-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.35rem 0.8rem;
+  border: 1px solid var(--code-border);
+  border-radius: 6px;
+  background-color: var(--code-background);
+  color: var(--content-primary);
+  text-decoration: none;
+  font-size: 0.95em;
+  transition: border-color 0.15s ease, opacity 0.15s ease;
+}
+
+.tag-pill:hover {
+  border-color: var(--content-secondary);
+  text-decoration: none;
+}
+
+.tag-pill-count {
+  color: var(--content-secondary);
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+}

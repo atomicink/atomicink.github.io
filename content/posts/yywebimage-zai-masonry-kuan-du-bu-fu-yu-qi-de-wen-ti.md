@@ -1,13 +1,13 @@
 ---
 date: '2025-04-29T15:50:05+08:00'
-title: YYWebImage 在 Masonry 宽度不符预期的问题
+title: 'YYWebImage 配合 Masonry 时宽度异常的排查'
 tags:
 - iOS
 - UIKit
-- Masonry
-- 布局优化
+toc: true
 ---
-### 问题场景
+
+## 问题场景
 
 假设我们有如下布局代码，目标是在一个容器 `logoTitleContainer` 内居中显示一个 Logo 图片 `_appLogoImageView`，并指定其高度为 20 points：
 
@@ -58,7 +58,7 @@ NSURL *imageUrl = [NSURL URLWithString:@"YOUR_IMAGE_URL_HERE"];
 
 这里 `UIImageView` 的 frame 宽度变成了其父容器的宽度 192 points。
 
-### 问题根源：YYWebImage 的优化与 `intrinsicContentSize`
+## 问题根源：YYWebImage 的优化与 `intrinsicContentSize`
 
 这个现象的核心在于 YYWebImage 的一项优化策略以及 Auto Layout 对 `intrinsicContentSize`的处理。
 
@@ -72,7 +72,7 @@ NSURL *imageUrl = [NSURL URLWithString:@"YOUR_IMAGE_URL_HERE"];
 
 这就是为什么使用 YYWebImage 时，`_appLogoImageView` 的宽度变成了 70 points。
 
-### 解决方案：明确 UIImageView 的布局范围
+## 解决方案：明确 UIImageView 的布局范围
 
 最直接且常用的解决方案是：**不要依赖 `intrinsicContentSize` 来决定 `UIImageView` 的宽度，而是明确地约束它的宽度。**
 
@@ -114,7 +114,7 @@ NSURL *imageUrl = [NSURL URLWithString:@"YOUR_IMAGE_URL_HERE"];
 
 **注意:** 这种方法下，`UIImageView` 的可触摸区域或背景色区域（如果设置了）会是整个 192x20，可能比实际显示的图片内容要宽。如果这对你的 UI 不构成影响，那么这是非常推荐的解决方案。
 
-### 总结
+## 总结
 
 YYWebImage 出于优化目的改变 `UIImage` 的 `scale` 属性，进而影响 `UIImageView` 的 `intrinsicContentSize`，这在与不完全指定的 Auto Layout 约束结合时，可能导致非预期的布局结果。通过为 `UIImageView` 设置明确的宽度约束（例如，使其填充父容器），我们可以覆盖 `intrinsicContentSize` 的影响，获得稳定、可预测的布局效果。
 
